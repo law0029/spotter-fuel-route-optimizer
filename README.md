@@ -90,7 +90,7 @@ For user-entered origin/destination lookup, Nominatim is cached and throttled. I
 - Maximum range: 500 miles
 - Fuel efficiency: 10 MPG
 - Tank capacity implied by those defaults: 50 US gallons
-- Initial fuel assumption: full tank (configurable in the request)
+- Initial fuel assumption: full tank at trip start
 
 ## External services and attribution
 
@@ -102,7 +102,7 @@ The local Windows/Python 3.12 environment has passed:
 
 - `python manage.py check`
 - `python manage.py makemigrations --check --dry-run`
-- `python manage.py test` — 11 tests passed
+- `python manage.py test` — 12 tests passed
 - Local HTTP smoke checks for the home page, CSS, JavaScript, health endpoint and station statistics
 
 The supplied CSV imported 6,738 stations and 8,023 distinct rack/price observations from 8,151 source rows. The importer identified 26 exact duplicate rows and retained their source counts.
@@ -111,7 +111,7 @@ GeoNames city-centroid enrichment added approximate coordinates to 6,573 of the 
 
 ### Local route smoke test
 
-A live local API request for Dallas, TX → Atlanta, GA returned a 784.06-mile OSRM route and a feasible one-stop plan at MR FUEL #1203 in Meridian, Mississippi. The optimiser estimated 28.615 gallons to purchase at a $2.8123/gallon reference price, for an $80.48 purchase estimate.
+A live local API request for Dallas, TX → Atlanta, GA returned a 784.06-mile OSRM route and a feasible one-stop plan at MR FUEL #1203 in Meridian, Mississippi. The optimiser estimated 28.615 gallons to purchase at a $2.8123/gallon reference price, for an $80.48 refuelling purchase estimate and a $219.74 total trip fuel estimate. The total trip estimate includes the starting fuel valued at the first selected stop's reference price.
 
 This is a verification example, not a promise of current pump pricing. The source file has no price timestamps and the station position used in this run was a city-centroid approximation.
 
