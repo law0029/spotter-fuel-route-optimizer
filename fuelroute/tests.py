@@ -47,8 +47,9 @@ class FuelOptimizerTests(TestCase):
         self.assertEqual(len(result["stops"]), 1)
         self.assertEqual(result["stops"][0]["opis_id"], "2")
         self.assertGreater(result["stops"][0]["gallons_to_purchase"], 0)
-        self.assertAlmostEqual(result["initial_fuel_used_gallons"], 46.9, places=1)
-        self.assertAlmostEqual(result["estimated_initial_fuel_cost"], 117.3, places=1)
+        self.assertAlmostEqual(result["initial_fuel_consumed_before_first_stop_gallons"], 46.9, places=1)
+        self.assertEqual(result["starting_tank_gallons"], 50.0)
+        self.assertAlmostEqual(result["estimated_initial_fuel_cost"], 125.0, places=2)
 
     def test_multiple_stops_make_long_route_feasible(self):
         long_route = [[0.0, 0.0], [17.36, 0.0]]
