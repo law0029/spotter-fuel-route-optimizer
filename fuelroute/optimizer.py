@@ -19,11 +19,11 @@ def haversine_miles(lat1, lon1, lat2, lon2):
 def _route_measurements(route_coordinates, route_distance_miles):
     if len(route_coordinates) < 2:
         raise ValueError("Route geometry must contain at least two coordinates.")
-    # Full OSRM geometry can contain many thousands of vertices. A 1,000-point
+    # Full OSRM geometry can contain many thousands of vertices. A 1,500-point
     # projection line keeps station matching bounded while retaining useful
-    # sub-mile corridor precision for the default detour threshold.
-    if len(route_coordinates) > 1000:
-        stride = ceil((len(route_coordinates) - 1) / 999)
+    # approximately mile-scale corridor precision for the default detour threshold.
+    if len(route_coordinates) > 1500:
+        stride = ceil((len(route_coordinates) - 1) / 1499)
         sampled = list(route_coordinates[::stride])
         if sampled[-1] != route_coordinates[-1]:
             sampled.append(route_coordinates[-1])
