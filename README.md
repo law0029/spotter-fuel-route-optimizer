@@ -13,7 +13,7 @@ A Django REST API and web interface for planning long-distance US driving routes
 
 ## Engineering approach
 
-- **Django + Django REST Framework** for the API.
+- **Django 6.1.4 + Django REST Framework** for the API.
 - **OSRM** for driving-route geometry and distance.
 - **OpenStreetMap/Nominatim** behind a replaceable geocoding adapter, with request throttling and persistent caching.
 - **Leaflet** for the map.
@@ -102,7 +102,7 @@ The local Windows/Python 3.12 environment has passed:
 
 - `python manage.py check`
 - `python manage.py makemigrations --check --dry-run`
-- `python manage.py test` — 9 tests passed
+- `python manage.py test` — 11 tests passed
 - Local HTTP smoke checks for the home page, CSS, JavaScript, health endpoint and station statistics
 
 The supplied CSV imported 6,738 stations and 8,023 distinct rack/price observations from 8,151 source rows. The importer identified 26 exact duplicate rows and retained their source counts.
@@ -115,4 +115,4 @@ A live local API request for Dallas, TX → Atlanta, GA returned a 784.06-mile O
 
 This is a verification example, not a promise of current pump pricing. The source file has no price timestamps and the station position used in this run was a city-centroid approximation.
 
-A second local smoke test for Dallas, TX → New York, NY returned a 1,550.82-mile route and six feasible stops. The response exposed stage timings for geocoding, routing, station lookup and optimisation; the optimiser stage was about 3.84 seconds in that run. Fuel-purchase estimate: $305.44. Small top-ups are possible because the objective is fuel cost only and does not assign an invented cost to driver stops.
+A second local smoke test for Dallas, TX → New York, NY returned a 1,550.82-mile route and six feasible stops. The response exposed stage timings for geocoding, routing, station lookup and optimisation. The API distinguishes total trip fuel cost (including an explicitly priced proxy for fuel already in the starting tank) from the cost of purchases at recommended stops.
