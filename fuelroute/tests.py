@@ -46,6 +46,7 @@ class FuelOptimizerTests(TestCase):
         )
         self.assertGreaterEqual(len(result["stops"]), 2)
         self.assertTrue(all(stop["gallons_to_purchase"] <= 50 for stop in result["stops"]))
+        self.assertTrue(all(stop["next_leg_miles"] <= 500 for stop in result["stops"]))
 
     def test_detour_distance_does_not_hide_a_later_feasible_station(self):
         long_route = [[0.0, 0.0], [17.36, 0.0]]
