@@ -96,6 +96,21 @@ For user-entered origin/destination lookup, Nominatim is cached and throttled. I
 
 Routes are supplied by OSRM and map tiles by OpenStreetMap contributors. Public demo services are best-effort and have usage restrictions; configure alternative providers through environment settings before production use.
 
-## Status
+## Verification
 
-Initial project scaffold. Features and tests will be marked complete only after they have been implemented and verified.
+The local Windows/Python 3.12 environment has passed:
+
+- `python manage.py check`
+- `python manage.py makemigrations --check --dry-run`
+- `python manage.py test` — 9 tests passed
+- Local HTTP smoke checks for the home page, CSS, JavaScript, health endpoint and station statistics
+
+The supplied CSV imported 6,738 stations and 8,023 distinct rack/price observations from 8,151 source rows. The importer identified 26 exact duplicate rows and retained their source counts.
+
+GeoNames city-centroid enrichment added approximate coordinates to 6,573 stations across 3,773 matched city/state pairs. 165 stations remain without coordinates. All 6,573 enriched coordinates are explicitly labelled approximate.
+
+### Local route smoke test
+
+A live local API request for Dallas, TX → Atlanta, GA returned a 784.06-mile OSRM route and a feasible one-stop plan at MR FUEL #1203 in Meridian, Mississippi. The optimiser estimated 28.615 gallons to purchase at a $2.8123/gallon reference price, for an $80.48 purchase estimate.
+
+This is a verification example, not a promise of current pump pricing. The source file has no price timestamps and the station position used in this run was a city-centroid approximation.
