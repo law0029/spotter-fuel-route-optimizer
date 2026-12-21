@@ -12,11 +12,6 @@ const button = document.getElementById("submit-button");
 const errorBox = document.getElementById("error-box");
 const loadingBox = document.getElementById("loading-box");
 const results = document.getElementById("results");
-const detour = document.getElementById("detour");
-document.getElementById("detour-value").textContent = detour.value + " mi";
-detour.addEventListener("input", () => {
-  document.getElementById("detour-value").textContent = detour.value + " mi";
-});
 
 function money(value) {
   if (value === null || value === undefined) return "Unavailable";
@@ -113,10 +108,6 @@ form.addEventListener("submit", async (event) => {
   const payload = {
     start: document.getElementById("start").value.trim(),
     destination: document.getElementById("destination").value.trim(),
-    max_range_miles: Number(document.getElementById("range").value),
-    mpg: Number(document.getElementById("mpg").value),
-    max_detour_miles: Number(detour.value),
-    initial_fuel_fraction: 1
   };
   try {
     const response = await fetch("/api/routes/optimize/", {
