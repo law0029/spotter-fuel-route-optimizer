@@ -50,3 +50,8 @@ If a route exists but no feasible fuel-stop sequence can be found, the API retur
 ### Validation
 
 - `start` and `destination` are required strings.
+
+
+## Postman collection
+
+Import `postman/spotter-fuel-route-optimizer.postman_collection.json` and set `baseUrl` to the running Django server. The collection exercises a medium route and a long multi-stop route, with automated checks for GeoJSON geometry, the fixed 500-mile / 10-MPG assumptions, stop-leg feasibility and fuel-cost fields.
