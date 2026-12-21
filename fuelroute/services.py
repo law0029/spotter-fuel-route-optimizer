@@ -56,6 +56,12 @@ def _normalize_place(value):
     ascii_value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", " ", ascii_value.casefold()).strip()
 
+
+CITY_ALIASES = {
+    ("new york", "ny"): "New York City",
+    ("nyc", "ny"): "New York City",
+}
+
 def geocode_address(query):
     """Resolve a US city locally from the imported GeoNames populated-place index.
 
@@ -82,7 +88,8 @@ def geocode_address(query):
     if len(state) != 2 or not state.isalpha():
         raise LocationNotFound("Use a valid US state code, for example Dallas, TX.")
 
-    canonical_query = f"{_normalize_place(city)}, {state.lower()}"
+    canonical_city = CITY_ALIASES.get((_normalize_place(city), state.lower()), city)
+    canonical_query = f"{_normalize_place(canonical_city)}, {state.lower()}"
     city_cached = GeocodeCache.objects.filter(normalized_query=canonical_query).first()
     if city_cached:
         if normalized != canonical_query:
@@ -104,7 +111,7 @@ def geocode_address(query):
         }
 
     city_stations = FuelStation.objects.filter(
-        city__iexact=city, state__iexact=state,
+        city__iexact=canonical_city, state__iexact=state,
         latitude__isnull=False, longitude__isnull=False,
     )
     station = city_stations.filter(

@@ -130,7 +130,7 @@ class FuelImportTests(TestCase):
     def test_geonames_city_index_imports_and_resolves_full_state_names(self):
         content = (
             "city,state,latitude,longitude,population,geoname_id\n"
-            "New York,NY,40.7128,-74.0060,8800000,5128581\n"
+            "New York City,NY,40.71427,-74.00597,8804190,5128581\n"
         )
         with tempfile.TemporaryDirectory() as directory:
             csv_path = Path(directory) / "us-cities.csv"
@@ -139,10 +139,13 @@ class FuelImportTests(TestCase):
 
         from .services import geocode_address
         result = geocode_address("New York, New York")
-        self.assertEqual(result["latitude"], 40.7128)
-        self.assertEqual(result["longitude"], -74.0060)
+        self.assertEqual(result["latitude"], 40.71427)
+        self.assertEqual(result["longitude"], -74.00597)
         self.assertEqual(result["coordinate_precision"], "approximate")
         self.assertTrue(GeocodeCache.objects.filter(normalized_query="new york, new york").exists())
+        alias_result = geocode_address("NYC, NY")
+        self.assertEqual(alias_result["latitude"], 40.71427)
+        self.assertTrue(GeocodeCache.objects.filter(normalized_query="nyc, ny").exists())
 
     def test_import_deduplicates_exact_rows_and_preserves_distinct_prices(self):
         content = (
