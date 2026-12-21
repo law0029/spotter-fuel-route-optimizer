@@ -106,18 +106,6 @@ def optimize_fuel_stops(
         route_coordinates, route_distance_miles
     )
     initial_range = max_range_miles * initial_fuel_fraction
-
-    if route_distance_miles <= initial_range:
-        return {
-            "stops": [],
-            "total_estimated_purchase_cost": 0.0,
-            "estimated_gallons_to_purchase": 0.0,
-            "total_trip_fuel_gallons": round(route_distance_miles / mpg, 3),
-            "estimated_trip_distance_miles": round(route_distance_miles, 2),
-            "initial_fuel_used_gallons": round(route_distance_miles / mpg, 3),
-            "candidate_station_count": 0,
-        }
-
     candidates = []
     for station in stations:
         if station.get("latitude") is None or station.get("longitude") is None:
@@ -134,6 +122,32 @@ def optimize_fuel_stops(
         candidates.append(candidate)
 
     candidates.sort(key=lambda item: (item["_offset"], item["_price"]))
+
+    if route_distance_miles <= initial_range:
+        trip_gallons = route_distance_miles / mpg
+        origin_proxy = min(
+            candidates,
+            key=lambda item: item["_offset"] + item["_lateral"],
+            default=None,
+        )
+        initial_price = origin_proxy["_price"] if origin_proxy else None
+        initial_cost = round(trip_gallons * initial_price, 2) if initial_price is not None else None
+        return {
+            "stops": [],
+            "total_estimated_purchase_cost": 0.0,
+            "estimated_gallons_to_purchase": 0.0,
+            "total_trip_fuel_gallons": round(trip_gallons, 3),
+            "estimated_trip_distance_miles": round(route_distance_miles, 2),
+            "initial_fuel_used_gallons": round(trip_gallons, 3),
+            "estimated_initial_fuel_cost": initial_cost,
+            "initial_fuel_reference_price_per_gallon": round(initial_price, 4) if initial_price is not None else None,
+            "initial_fuel_price_basis": (
+                "Nearest route-corridor station reference price used as a proxy for fuel already in the tank."
+                if origin_proxy else "Unavailable: no priced, geocoded station in the route corridor."
+            ),
+            "estimated_total_trip_fuel_cost": initial_cost,
+            "candidate_station_count": len(candidates),
+        }
     if not candidates:
         raise NoFeasibleRoute("No geocoded fuel stations were found within the route detour limit.")
 
@@ -248,6 +262,9 @@ def optimize_fuel_stops(
     first = final_path[0]["station"]
     initial_distance = first["_offset"] + first["_lateral"]
     total_distance = initial_distance + sum(edge["leg_miles"] for edge in final_path)
+    initial_gallons = initial_distance / mpg
+    initial_price = float(first["_price"])
+    initial_cost = round(initial_gallons * initial_price, 2)
 
     return {
         "stops": stops,
@@ -255,6 +272,10 @@ def optimize_fuel_stops(
         "estimated_gallons_to_purchase": round(total_purchase_gallons, 3),
         "total_trip_fuel_gallons": round(total_distance / mpg, 3),
         "estimated_trip_distance_miles": round(total_distance, 2),
-        "initial_fuel_used_gallons": round(initial_distance / mpg, 3),
+        "initial_fuel_used_gallons": round(initial_gallons, 3),
+        "estimated_initial_fuel_cost": initial_cost,
+        "initial_fuel_reference_price_per_gallon": round(initial_price, 4),
+        "initial_fuel_price_basis": "First selected stop reference price used as a proxy for fuel already in the starting tank.",
+        "estimated_total_trip_fuel_cost": round(initial_cost + total_cost, 2),
         "candidate_station_count": count,
     }
