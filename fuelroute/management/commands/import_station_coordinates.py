@@ -1,4 +1,5 @@
 import csv
+import math
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -42,7 +43,10 @@ class Command(BaseCommand):
                     opis_id = str(int(row["OPIS Truckstop ID"]))
                     latitude = float(row["Latitude"])
                     longitude = float(row["Longitude"])
-                    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                    if (
+                        not math.isfinite(latitude) or not math.isfinite(longitude)
+                        or not (-90 <= latitude <= 90 and -180 <= longitude <= 180)
+                    ):
                         raise ValueError("coordinates outside valid bounds")
                     precision = (
                         row.get("Coordinate Precision")
