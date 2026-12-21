@@ -165,12 +165,14 @@ def optimize_fuel_stops(
     total_distance = initial_distance
     stops = []
     max_iterations = len(candidates) + 1
+    reached_destination = False
 
     for _ in range(max_iterations):
         destination_leg = route_distance_miles - current["_offset"] + current["_lateral"]
         if destination_leg <= fuel_range:
             total_distance += destination_leg
             fuel_range -= destination_leg
+            reached_destination = True
             break
 
         future = []
@@ -216,6 +218,7 @@ def optimize_fuel_stops(
                 fuel_range += purchase_range
             fuel_range -= destination_leg
             total_distance += destination_leg
+            reached_destination = True
             break
 
         if not future:
@@ -239,8 +242,7 @@ def optimize_fuel_stops(
     else:
         raise NoFeasibleRoute("Fuel-stop planning exceeded the available station sequence.")
 
-    # If the loop exited without reaching the destination, the route is infeasible.
-    if route_distance_miles - current["_offset"] + current["_lateral"] > fuel_range + 1e-6:
+    if not reached_destination:
         raise NoFeasibleRoute("The selected fuel stops do not leave enough range to reach the destination.")
 
     output_stops = []
