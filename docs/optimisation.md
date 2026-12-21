@@ -7,7 +7,7 @@ Assessment defaults:
 - Maximum range per full tank: 500 miles
 - Fuel efficiency: 10 miles per US gallon
 - Implied tank capacity: 50 gallons
-- Initial tank: full by default; API accepts an initial fuel fraction
+- Initial tank: full at trip start
 
 ## Route projection
 
@@ -18,7 +18,7 @@ For each geocoded station, the optimiser finds the nearest route segment and cal
 - `route_offset_miles`: progress along the route
 - `cross_track_miles`: lateral distance from the route
 
-Stations beyond the requested maximum detour are excluded.
+Stations more than 15 miles cross-track from the route are excluded. This fixed corridor is an explicit modelling assumption.
 
 The approximate distance from station A to station B is:
 
