@@ -114,3 +114,5 @@ GeoNames city-centroid enrichment added approximate coordinates to 6,573 of the 
 A live local API request for Dallas, TX → Atlanta, GA returned a 784.06-mile OSRM route and a feasible one-stop plan at MR FUEL #1203 in Meridian, Mississippi. The optimiser estimated 28.615 gallons to purchase at a $2.8123/gallon reference price, for an $80.48 purchase estimate.
 
 This is a verification example, not a promise of current pump pricing. The source file has no price timestamps and the station position used in this run was a city-centroid approximation.
+
+A second local smoke test for Dallas, TX → New York, NY returned a 1,550.82-mile route and six feasible stops. The response exposed stage timings for geocoding, routing, station lookup and optimisation; the optimiser stage was about 3.84 seconds in that run. Fuel-purchase estimate: $305.44. Small top-ups are possible because the objective is fuel cost only and does not assign an invented cost to driver stops.
