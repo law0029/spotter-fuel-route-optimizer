@@ -24,7 +24,7 @@ def _route_measurements(route_coordinates, route_distance_miles):
     # sub-mile corridor precision for the default detour threshold.
     if len(route_coordinates) > 2500:
         stride = ceil((len(route_coordinates) - 1) / 2499)
-        sampled = route_coordinates[::stride]
+        sampled = list(route_coordinates[::stride])
         if sampled[-1] != route_coordinates[-1]:
             sampled.append(route_coordinates[-1])
         route_coordinates = sampled
@@ -78,6 +78,7 @@ def project_station(route_segments, route_scale, station):
             ) * route_scale
 
     return best_offset, sqrt(best_distance_squared)
+
 
 def optimize_fuel_stops(
     route_coordinates,
@@ -141,7 +142,6 @@ def optimize_fuel_stops(
     best_path = [None] * count
     final_cost = inf
     final_path = None
-    final_distance = None
 
     # Enumerate the first refuelling stop. Initial fuel is already in the tank.
     for first_index, first in enumerate(candidates):
@@ -163,7 +163,6 @@ def optimize_fuel_stops(
                     "gallons": gallons,
                     "leg_miles": distance_to_destination,
                 }]
-                final_distance = distance_to_first + distance_to_destination
 
         for next_index in range(first_index + 1, count):
             next_station = candidates[next_index]
@@ -200,9 +199,6 @@ def optimize_fuel_stops(
                     "station": current, "gallons": gallons,
                     "leg_miles": distance_to_destination,
                 }]
-                first = final_path[0]["station"]
-                final_distance = first["_offset"] + first["_lateral"]
-                final_distance += sum(edge["leg_miles"] for edge in final_path)
 
         for next_index in range(current_index + 1, count):
             next_station = candidates[next_index]
