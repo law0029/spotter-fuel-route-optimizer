@@ -3,7 +3,6 @@ djangorestframework>=3.16,<4
 django-environ>=0.12,<1
 dj-database-url>=2.2,<3
 requests>=2.32,<3
-polyline>=2.0,<3
 whitenoise>=6.8,<7
 gunicorn>=23,<24
 psycopg[binary]>=3.2,<4
