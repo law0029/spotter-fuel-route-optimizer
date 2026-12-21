@@ -59,7 +59,13 @@ Place the assessment CSV at `data/raw/fuel-prices-for-be-assessment.csv`, then r
 python manage.py import_fuel_prices data/raw/fuel-prices-for-be-assessment.csv
 ```
 
-Coordinate enrichment is a separate, explicit step. Do not run bulk geocoding against a public provider without respecting its policy and caching every result.
+Coordinate enrichment is a separate, explicit step. Supply a CSV with `OPIS Truckstop ID,Latitude,Longitude` and optionally `Coordinate Source,Coordinate Precision`, then run:
+
+```powershell
+python manage.py import_station_coordinates data/processed/station-coordinates.csv --default-precision exact --source "verified-geocoder"
+```
+
+Use `Coordinate Precision=approximate` for city-centroid matches. The API reports the precision of every recommended stop. Do not run bulk geocoding against a public provider without respecting its policy and caching every result.
 
 ## API
 
