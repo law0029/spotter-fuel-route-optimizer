@@ -89,3 +89,6 @@ footer { display:flex; justify-content:space-between; gap:20px; padding:32px 0 2
 
 /* Fuel-state breakdown makes every stop's range calculation auditable. */
 .stop-fuel-details { margin-top: 7px; color: #a9c4b8; font-size: 12px; line-height: 1.5; letter-spacing: .01em; }
+
+/* Keep HTML hidden states authoritative over component display rules. */
+[hidden] { display: none !important; }
