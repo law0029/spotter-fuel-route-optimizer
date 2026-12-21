@@ -56,6 +56,6 @@ The UI and API expose coordinate precision. A city centroid is not represented a
 ## Performance considerations
 
 - Only stations within a route bounding box are loaded from the database.
-- Route projection geometry is sampled to a maximum of 1,000 vertices for candidate matching.
+- Route projection geometry is sampled to a maximum of 1,500 vertices for candidate matching.
 - The optimiser evaluates a forward acyclic graph of feasible station transitions.
 - No route request is made per fuel station; station access distance is approximated from cross-track distance to keep external calls low.
