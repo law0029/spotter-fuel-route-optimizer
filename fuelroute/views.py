@@ -1,3 +1,5 @@
+from math import cos, radians
+
 from django.db.models import Count
 from django.shortcuts import render
 from rest_framework import status
@@ -53,7 +55,7 @@ def optimize_route(request):
     detour = values["max_detour_miles"]
     lat_pad = detour / 69.0
     max_abs_lat = max(abs(point[1]) for point in coordinates)
-    lon_pad = detour / max(1.0, 69.0 * __import__("math").cos(__import__("math").radians(max_abs_lat)))
+    lon_pad = detour / max(1.0, 69.0 * cos(radians(max_abs_lat)))
     min_lat = min(point[1] for point in coordinates) - lat_pad
     max_lat = max(point[1] for point in coordinates) + lat_pad
     min_lon = min(point[0] for point in coordinates) - lon_pad
