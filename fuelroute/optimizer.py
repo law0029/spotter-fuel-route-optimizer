@@ -1,6 +1,8 @@
 """Route projection and minimum-cost feasible refuelling path selection."""
 from math import ceil, cos, radians, sin, asin, sqrt, inf
 
+import numpy as np
+
 
 EARTH_RADIUS_MILES = 3958.7613
 
@@ -48,36 +50,54 @@ def _route_measurements(route_coordinates, route_distance_miles):
     return segments, route_distance_miles / cumulative[-1]
 
 
-def project_station(route_segments, route_scale, station):
-    """Project a station onto precomputed route segments using local planar math."""
-    lon = float(station["longitude"])
-    lat = float(station["latitude"])
-    best_distance_squared = inf
-    best_offset = None
+def project_stations(route_segments, route_scale, stations, batch_size=64):
+    """Vectorised station-to-route projection, processed in bounded batches."""
+    if not stations:
+        return []
 
-    for ax, ay, dx, dy, denominator, scale_x, segment_start, segment_length in route_segments:
-        px, py = lon * scale_x, lat
-        if denominator == 0:
-            fraction = 0.0
-        else:
-            fraction = max(
-                0.0,
-                min(1.0, ((px - ax) * dx + (py - ay) * dy) / denominator),
-            )
-        projected_x = ax + fraction * dx
-        projected_y = ay + fraction * dy
-        delta_x_miles = (px - projected_x) * 69.172
-        delta_y_miles = (py - projected_y) * 69.0
-        distance_squared = (
-            delta_x_miles * delta_x_miles + delta_y_miles * delta_y_miles
+    segments = np.asarray(route_segments, dtype=np.float64)
+    ax, ay, dx, dy, denominator, scale_x, segment_start, segment_length = segments.T
+    valid = [
+        station for station in stations
+        if station.get("latitude") is not None
+        and station.get("longitude") is not None
+        and station.get("reference_price") is not None
+    ]
+    projected = []
+
+    for start in range(0, len(valid), batch_size):
+        batch = valid[start:start + batch_size]
+        lons = np.asarray([float(item["longitude"]) for item in batch])[:, None]
+        lats = np.asarray([float(item["latitude"]) for item in batch])[:, None]
+        px = lons * scale_x[None, :]
+        py = lats
+        numerator = (
+            (px - ax[None, :]) * dx[None, :]
+            + (py - ay[None, :]) * dy[None, :]
         )
-        if distance_squared < best_distance_squared:
-            best_distance_squared = distance_squared
-            best_offset = (
-                segment_start + fraction * segment_length
-            ) * route_scale
+        fractions = np.zeros_like(numerator)
+        np.divide(numerator, denominator[None, :], out=fractions, where=denominator[None, :] != 0)
+        np.clip(fractions, 0.0, 1.0, out=fractions)
 
-    return best_offset, sqrt(best_distance_squared)
+        projected_x = ax[None, :] + fractions * dx[None, :]
+        projected_y = ay[None, :] + fractions * dy[None, :]
+        delta_x = (px - projected_x) * 69.172
+        delta_y = (py - projected_y) * 69.0
+        distance_squared = delta_x * delta_x + delta_y * delta_y
+
+        best_indices = np.argmin(distance_squared, axis=1)
+        rows = np.arange(len(batch))
+        best_fractions = fractions[rows, best_indices]
+        offsets = (
+            segment_start[best_indices]
+            + best_fractions * segment_length[best_indices]
+        ) * route_scale
+        laterals = np.sqrt(distance_squared[rows, best_indices])
+
+        for station, offset, lateral in zip(batch, offsets, laterals):
+            projected.append((station, float(offset), float(lateral)))
+
+    return projected
 
 
 def optimize_fuel_stops(
@@ -102,13 +122,8 @@ def optimize_fuel_stops(
     )
     initial_range = max_range_miles * initial_fuel_fraction
     candidates = []
-    for station in stations:
-        if station.get("latitude") is None or station.get("longitude") is None:
-            continue
-        if station.get("reference_price") is None:
-            continue
-        offset, lateral = project_station(route_segments, route_scale, station)
-        if offset is None or lateral > max_detour_miles:
+    for station, offset, lateral in project_stations(route_segments, route_scale, stations):
+        if lateral > max_detour_miles:
             continue
         candidate = dict(station)
         candidate["_offset"] = offset
