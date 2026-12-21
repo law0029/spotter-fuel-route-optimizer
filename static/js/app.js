@@ -64,6 +64,17 @@ function showStops(stops) {
     container.append(card);
   });
 }
+function renderRouteOnly(data) {
+  clearMap();
+  const routeCoordinates = data.route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+  routeLayer = L.polyline(routeCoordinates, { color: "#58bd8d", weight: 5, opacity: .9 }).addTo(map);
+  const first = routeCoordinates[0];
+  const last = routeCoordinates[routeCoordinates.length - 1];
+  addMarker(first[0], first[1], "Origin", "#6fb7ff");
+  addMarker(last[0], last[1], "Destination", "#58bd8d");
+  map.fitBounds(routeLayer.getBounds(), { padding: [28, 28] });
+  document.getElementById("map-status").textContent = "ROUTE FOUND · STOPS UNAVAILABLE";
+}
 function renderResult(data) {
   clearMap();
   const routeCoordinates = data.route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
@@ -112,7 +123,10 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify(payload)
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "The route could not be calculated.");
+    if (!response.ok) {
+      if (data.route && data.route.geometry) renderRouteOnly(data);
+      throw new Error(data.error || "The route could not be calculated.");
+    }
     renderResult(data);
   } catch (error) {
     errorBox.textContent = error.message;
