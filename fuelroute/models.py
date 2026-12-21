@@ -30,9 +30,9 @@ class FuelStation(models.Model):
     class Meta:
         ordering = ["state", "city", "name"]
         indexes = [
-            models.Index(fields=["state", "city"]),
-            models.Index(fields=["latitude", "longitude"]),
-            models.Index(fields=["reference_price"]),
+            models.Index(fields=["state", "city"], name="fuelroute_f_state_3d8c5d_idx"),
+            models.Index(fields=["latitude", "longitude"], name="fuelroute_f_latitud_8a24c1_idx"),
+            models.Index(fields=["reference_price"], name="fuelroute_f_referen_8a2a14_idx"),
         ]
 
     def __str__(self):
