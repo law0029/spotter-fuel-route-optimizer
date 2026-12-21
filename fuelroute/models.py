@@ -21,9 +21,9 @@ class FuelStation(models.Model):
         max_length=16, choices=CoordinatePrecision.choices,
         default=CoordinatePrecision.UNKNOWN,
     )
-    reference_price = models.DecimalField(max_digits=8, decimal_places=4, null=True, blank=True)
-    min_observed_price = models.DecimalField(max_digits=8, decimal_places=4, null=True, blank=True)
-    max_observed_price = models.DecimalField(max_digits=8, decimal_places=4, null=True, blank=True)
+    reference_price = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
+    min_observed_price = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
+    max_observed_price = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
     observation_count = models.PositiveIntegerField(default=0)
     imported_at = models.DateTimeField(auto_now=True)
 
@@ -44,7 +44,7 @@ class FuelPriceObservation(models.Model):
 
     station = models.ForeignKey(FuelStation, on_delete=models.CASCADE, related_name="observations")
     rack_id = models.CharField(max_length=32)
-    retail_price = models.DecimalField(max_digits=8, decimal_places=4)
+    retail_price = models.DecimalField(max_digits=10, decimal_places=6)
     source_row_count = models.PositiveIntegerField(default=1)
 
     class Meta:
