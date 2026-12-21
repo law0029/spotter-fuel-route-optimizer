@@ -64,7 +64,7 @@ def _route_measurements(route_coordinates, route_distance_miles):
         cumulative.append(cumulative[-1] + haversine_miles(a[1], a[0], b[1], b[0]))
     if cumulative[-1] <= 0:
         raise ValueError("Route geometry has zero length.")
-    return cumulative, route_distance_miles / cumulative[-1]
+    return route_coordinates, cumulative, route_distance_miles / cumulative[-1]
 
 
 def optimize_fuel_stops(
@@ -89,7 +89,9 @@ def optimize_fuel_stops(
     if max_detour_miles < 0:
         raise ValueError("max_detour_miles cannot be negative.")
 
-    cumulative, route_scale = _route_measurements(route_coordinates, route_distance_miles)
+    route_coordinates, cumulative, route_scale = _route_measurements(
+        route_coordinates, route_distance_miles
+    )
     initial_range = max_range_miles * initial_fuel_fraction
 
     if route_distance_miles <= initial_range:
