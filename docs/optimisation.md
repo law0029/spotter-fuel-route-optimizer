@@ -57,6 +57,8 @@ The response reports:
 
 The purchase-cost estimate excludes fuel already in the vehicle at trip start.
 
+The objective is fuel-purchase cost only. The assessment does not specify a monetary value for driver time or stop overhead, so the optimiser does not invent one. A strict fuel-cost optimum can therefore include a small top-up at a nearby station when that improves the total fuel bill. The API reports each purchase quantity so this trade-off is visible.
+
 ## Price and coordinate confidence
 
 The source price file has no observation timestamp. Each station's reference price is the median of distinct rack/price observations; it is not a live quote.
