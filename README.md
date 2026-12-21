@@ -86,7 +86,7 @@ Import `postman/spotter-fuel-route-optimizer.postman_collection.json` into Postm
 - Dallas → Atlanta: route geometry, fixed vehicle assumptions, stop plan and cost assertions.
 - Dallas → New York: multiple-stop feasibility and 500-mile leg assertions.
 
-The collection uses `{{baseUrl}}`, defaulting to `http://127.0.0.1:8000`. Start Django locally before running the requests.
+The collection uses `{{baseUrl}}`, defaulting to `http://127.0.0.1:8000`. Start Django locally before running the requests. A timed walkthrough is provided in [the five-minute Loom script](docs/loom-demo-script.md).
 
 ## API
 
