@@ -43,14 +43,8 @@
           <div class="route-connector"><span></span></div>
           <label for="destination">DESTINATION</label>
           <input id="destination" name="destination" placeholder="e.g. Atlanta, GA" autocomplete="street-address" required>
-          <div class="form-grid">
-            <div><label for="range">MAX RANGE (MI)</label><input id="range" type="number" min="50" max="1500" value="500" required></div>
-            <div><label for="mpg">EFFICIENCY (MPG)</label><input id="mpg" type="number" min="1" max="100" value="10" required></div>
-          </div>
-          <label for="detour">MAX STATION DETOUR <output id="detour-value">15 mi</output></label>
-          <input id="detour" type="range" min="0" max="50" value="15" step="1">
           <button id="submit-button" type="submit"><span>Optimise fuel stops</span><b>→</b></button>
-          <p class="form-footnote">Assumes the vehicle starts with a full tank. You can change this in the API request.</p>
+          <p class="form-footnote">Assumes a full tank at the start, a 500-mile maximum range and 10 MPG.</p>
         </form>
         <div id="error-box" class="error-box" role="alert" hidden></div>
         <div id="loading-box" class="loading-box" hidden><span class="loader"></span> Calculating route and evaluating stops…</div>
