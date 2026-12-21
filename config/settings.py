@@ -8,6 +8,12 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("SECRET_KEY", default="dev-only-change-me")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["127.0.0.1", "localhost"])
+OSRM_BASE_URL = env("OSRM_BASE_URL", default="https://router.project-osrm.org")
+GEOCODER_BASE_URL = env("GEOCODER_BASE_URL", default="https://nominatim.openstreetmap.org")
+GEOCODER_USER_AGENT = env(
+    "GEOCODER_USER_AGENT",
+    default="SpotterFuelOptimizer/1.0 (assessment project; replace contact email)",
+)
 
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
@@ -48,6 +54,13 @@ else:
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"
     }}
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "spotter-fuel-route-cache",
+    }
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
