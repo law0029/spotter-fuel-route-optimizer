@@ -1,5 +1,5 @@
 """Route projection and minimum-cost feasible refuelling path selection."""
-from math import cos, radians, sin, asin, sqrt, inf
+from math import ceil, cos, radians, sin, asin, sqrt, inf
 
 
 EARTH_RADIUS_MILES = 3958.7613
@@ -50,6 +50,15 @@ def project_station(route_coordinates, cumulative_miles, route_scale, station):
 def _route_measurements(route_coordinates, route_distance_miles):
     if len(route_coordinates) < 2:
         raise ValueError("Route geometry must contain at least two coordinates.")
+    # Full OSRM geometry can contain many thousands of vertices. A 2,500-point
+    # projection line keeps station matching bounded while retaining useful
+    # sub-mile corridor precision for the default detour threshold.
+    if len(route_coordinates) > 2500:
+        stride = ceil((len(route_coordinates) - 1) / 2499)
+        sampled = route_coordinates[::stride]
+        if sampled[-1] != route_coordinates[-1]:
+            sampled.append(route_coordinates[-1])
+        route_coordinates = sampled
     cumulative = [0.0]
     for a, b in zip(route_coordinates, route_coordinates[1:]):
         cumulative.append(cumulative[-1] + haversine_miles(a[1], a[0], b[1], b[0]))
