@@ -26,6 +26,17 @@ class FuelOptimizerTests(TestCase):
         result = optimize_fuel_stops(self.route, 300, [], max_range_miles=500, mpg=10)
         self.assertEqual(result["stops"], [])
         self.assertEqual(result["estimated_gallons_to_purchase"], 0)
+        self.assertIsNone(result["estimated_total_trip_fuel_cost"])
+
+    def test_short_route_reports_total_fuel_cost_without_refuelling(self):
+        result = optimize_fuel_stops(
+            self.route, 300, [station(9, 1.0, 2.50)],
+            max_range_miles=500, mpg=10, max_detour_miles=2,
+        )
+        self.assertEqual(result["stops"], [])
+        self.assertEqual(result["total_trip_fuel_gallons"], 30)
+        self.assertEqual(result["estimated_initial_fuel_cost"], 75.0)
+        self.assertEqual(result["estimated_total_trip_fuel_cost"], 75.0)
 
     def test_chooses_cheapest_reachable_first_stop(self):
         result = optimize_fuel_stops(
@@ -48,6 +59,11 @@ class FuelOptimizerTests(TestCase):
         self.assertGreaterEqual(len(result["stops"]), 2)
         self.assertTrue(all(stop["gallons_to_purchase"] <= 50 for stop in result["stops"]))
         self.assertTrue(all(stop["next_leg_miles"] <= 500 for stop in result["stops"]))
+        self.assertAlmostEqual(
+            result["estimated_total_trip_fuel_cost"],
+            result["total_estimated_purchase_cost"] + result["estimated_initial_fuel_cost"],
+            places=2,
+        )
 
     def test_detour_distance_does_not_hide_a_later_feasible_station(self):
         long_route = [[0.0, 0.0], [17.36, 0.0]]
@@ -149,6 +165,7 @@ class RouteApiIntegrationTests(TestCase):
         self.assertEqual(len(response.data["optimization"]["stops"]), 1)
         self.assertEqual(response.data["optimization"]["stops"][0]["opis_id"], "1001")
         self.assertGreater(response.data["optimization"]["total_estimated_purchase_cost"], 0)
+        self.assertGreater(response.data["optimization"]["estimated_total_trip_fuel_cost"], 0)
         self.assertEqual(geocode.call_count, 2)
         driving_route.assert_called_once()
         self.assertIn("performance_ms", response.data)
