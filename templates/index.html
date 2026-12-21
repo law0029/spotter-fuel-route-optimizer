@@ -1,0 +1,81 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <title>Spotter | Fuel Route Optimizer</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Spotter Fuel Route Optimizer home">
+      <span class="brand-mark">S</span>
+      <span>SPOTTER <small>FUEL ROUTE OPTIMIZER</small></span>
+    </a>
+    <span class="topbar-note"><span class="status-dot"></span> ROUTE INTELLIGENCE</span>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">LONG-HAUL PLANNING / UNITED STATES</p>
+        <h1>Make every mile<br><em>count.</em></h1>
+        <p class="intro-copy">Plan a driving route and identify feasible fuel stops with a cost-aware refuelling strategy.</p>
+      </div>
+      <div class="vehicle-chip">
+        <span class="vehicle-icon">↗</span>
+        <span><b>500 mi</b><small>MAXIMUM RANGE</small></span>
+        <span class="chip-divider"></span>
+        <span><b>10 MPG</b><small>FUEL EFFICIENCY</small></span>
+      </div>
+    </section>
+    <section class="workspace">
+      <aside class="control-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">TRIP CONFIGURATION</p><h2>Build your route</h2></div>
+          <span class="step-tag">01 / 02</span>
+        </div>
+        <form id="route-form">
+          <label for="start">STARTING LOCATION</label>
+          <input id="start" name="start" placeholder="e.g. Dallas, TX" autocomplete="street-address" required>
+          <div class="route-connector"><span></span></div>
+          <label for="destination">DESTINATION</label>
+          <input id="destination" name="destination" placeholder="e.g. Atlanta, GA" autocomplete="street-address" required>
+          <div class="form-grid">
+            <div><label for="range">MAX RANGE (MI)</label><input id="range" type="number" min="50" max="1500" value="500" required></div>
+            <div><label for="mpg">EFFICIENCY (MPG)</label><input id="mpg" type="number" min="1" max="100" value="10" required></div>
+          </div>
+          <label for="detour">MAX STATION DETOUR <output id="detour-value">15 mi</output></label>
+          <input id="detour" type="range" min="0" max="50" value="15" step="1">
+          <button id="submit-button" type="submit"><span>Optimise fuel stops</span><b>→</b></button>
+          <p class="form-footnote">Assumes the vehicle starts with a full tank. You can change this in the API request.</p>
+        </form>
+        <div id="error-box" class="error-box" role="alert" hidden></div>
+        <div id="loading-box" class="loading-box" hidden><span class="loader"></span> Calculating route and evaluating stops…</div>
+      </aside>
+      <section class="map-panel">
+        <div class="map-toolbar"><span><i></i> ROUTE MAP</span><span id="map-status">AWAITING ROUTE</span></div>
+        <div id="map" aria-label="Map showing the driving route and fuel stops"></div>
+        <div class="map-legend"><span><i class="legend-origin"></i> Origin</span><span><i class="legend-stop"></i> Fuel stop</span><span><i class="legend-destination"></i> Destination</span></div>
+      </section>
+    </section>
+    <section id="results" class="results" hidden>
+      <div class="results-heading"><div><p class="eyebrow">OPTIMISATION REPORT</p><h2>Your trip, at a glance</h2></div><span class="result-tag">ROUTE ANALYSIS COMPLETE</span></div>
+      <div class="metric-grid">
+        <article class="metric-card"><small>ROUTE DISTANCE</small><strong id="metric-distance">—</strong><span>driving miles</span></article>
+        <article class="metric-card"><small>DRIVING TIME</small><strong id="metric-duration">—</strong><span>estimated, traffic excluded</span></article>
+        <article class="metric-card"><small>FUEL TO PURCHASE</small><strong id="metric-gallons">—</strong><span>gallons en route</span></article>
+        <article class="metric-card metric-highlight"><small>ESTIMATED PURCHASE COST</small><strong id="metric-cost">—</strong><span>excludes fuel already in tank</span></article>
+      </div>
+      <div class="stops-heading"><div><p class="eyebrow">REFUELLING PLAN</p><h3>Recommended fuel stops</h3></div><span id="stop-count">0 STOPS</span></div>
+      <div id="stops-list" class="stops-list"></div>
+      <p class="data-note">Price figures are reference values derived from the supplied dataset, which has no observation timestamps. They are not guaranteed live prices. Station positions are labelled by coordinate precision.</p>
+    </section>
+    <footer><span>SPOTTER FUEL ROUTE OPTIMIZER</span><span>Routing: OSRM · Map data © OpenStreetMap contributors</span></footer>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="{% static 'js/app.js' %}"></script>
+</body>
+</html>
