@@ -1,5 +1,6 @@
 import re
 import csv
+import unicodedata
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -9,7 +10,8 @@ from fuelroute.models import FuelStation
 
 
 def normalize_place(value):
-    return re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
+    ascii_value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", ascii_value.casefold()).strip()
 
 
 class Command(BaseCommand):
