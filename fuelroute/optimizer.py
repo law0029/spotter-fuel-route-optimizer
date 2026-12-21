@@ -268,6 +268,13 @@ def optimize_fuel_stops(
     total_purchase_cost = sum(
         stop["estimated_purchase_cost"] for stop in output_stops
     )
+    # The first reachable station may be skipped when the starting tank can
+    # reach a cheaper one. Value initial fuel at the first station where a
+    # purchase is actually made, not at a station we merely passed.
+    first_paid_station = stops[0][0]
+    initial_distance = first_paid_station["_offset"] + first_paid_station["_lateral"]
+    total_distance = initial_distance + sum(item[2] for item in stops)
+    initial_price = float(first_paid_station["_price"])
     initial_gallons = initial_distance / mpg
     initial_cost = initial_gallons * initial_price
 
