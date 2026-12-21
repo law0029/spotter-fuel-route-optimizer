@@ -13,6 +13,11 @@ from .serializers import RouteRequestSerializer
 from .services import ExternalServiceError, geocode_address, get_driving_route
 
 
+MAX_RANGE_MILES = 500.0
+FUEL_EFFICIENCY_MPG = 10.0
+MAX_STATION_DETOUR_MILES = 15.0
+
+
 def home(request):
     return render(request, "index.html")
 
@@ -59,7 +64,7 @@ def optimize_route(request):
         return Response({"error": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
     coordinates = route["geometry"]["coordinates"]
-    detour = values["max_detour_miles"]
+    detour = MAX_STATION_DETOUR_MILES
     lat_pad = detour / 69.0
     max_abs_lat = max(abs(point[1]) for point in coordinates)
     lon_pad = detour / max(1.0, 69.0 * cos(radians(max_abs_lat)))
@@ -89,9 +94,9 @@ def optimize_route(request):
             route_coordinates=coordinates,
             route_distance_miles=route["distance_miles"],
             stations=stations,
-            max_range_miles=values["max_range_miles"],
-            mpg=values["mpg"],
-            initial_fuel_fraction=values["initial_fuel_fraction"],
+            max_range_miles=MAX_RANGE_MILES,
+            mpg=FUEL_EFFICIENCY_MPG,
+            initial_fuel_fraction=1.0,
             max_detour_miles=detour,
         )
     except (NoFeasibleRoute, ValueError) as exc:
@@ -129,10 +134,10 @@ def optimize_route(request):
             "geometry": route["geometry"],
         },
         "vehicle": {
-            "max_range_miles": values["max_range_miles"],
-            "mpg": values["mpg"],
-            "tank_capacity_gallons": round(values["max_range_miles"] / values["mpg"], 2),
-            "initial_fuel_fraction": values["initial_fuel_fraction"],
+            "max_range_miles": MAX_RANGE_MILES,
+            "mpg": FUEL_EFFICIENCY_MPG,
+            "tank_capacity_gallons": round(MAX_RANGE_MILES / FUEL_EFFICIENCY_MPG, 2),
+            "initial_fuel_fraction": 1.0,
         },
         "optimization": result,
         "data_quality": {
