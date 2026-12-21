@@ -117,6 +117,8 @@ def optimize_fuel_stops(
         candidates.append(candidate)
 
     candidates.sort(key=lambda item: (item["_offset"], item["_price"]))
+    for index, station in enumerate(candidates):
+        station["_index"] = index
 
     if route_distance_miles <= initial_range:
         trip_gallons = route_distance_miles / mpg
@@ -133,7 +135,8 @@ def optimize_fuel_stops(
             "estimated_gallons_to_purchase": 0.0,
             "total_trip_fuel_gallons": round(trip_gallons, 3),
             "estimated_trip_distance_miles": round(route_distance_miles, 2),
-            "initial_fuel_used_gallons": round(trip_gallons, 3),
+            "starting_tank_gallons": round(max_range_miles / mpg * initial_fuel_fraction, 3),
+            "initial_fuel_consumed_before_first_stop_gallons": round(trip_gallons, 3),
             "estimated_initial_fuel_cost": initial_cost,
             "initial_fuel_reference_price_per_gallon": round(initial_price, 4) if initial_price is not None else None,
             "initial_fuel_price_basis": (
@@ -176,13 +179,11 @@ def optimize_fuel_stops(
             break
 
         future = []
-        for station in candidates:
-            if station["_offset"] <= current["_offset"] + 1e-9:
-                continue
-            leg = (
-                station["_offset"] - current["_offset"]
-                + current["_lateral"] + station["_lateral"]
-            )
+        for station in candidates[current["_index"] + 1:]:
+            route_delta = station["_offset"] - current["_offset"]
+            if route_delta > max_range_miles:
+                break
+            leg = route_delta + current["_lateral"] + station["_lateral"]
             if leg <= max_range_miles:
                 future.append((station, leg))
 
@@ -275,8 +276,9 @@ def optimize_fuel_stops(
     initial_distance = first_paid_station["_offset"] + first_paid_station["_lateral"]
     total_distance = initial_distance + sum(item[2] for item in stops)
     initial_price = float(first_paid_station["_price"])
-    initial_gallons = initial_distance / mpg
+    initial_gallons = max_range_miles / mpg * initial_fuel_fraction
     initial_cost = initial_gallons * initial_price
+    initial_consumed_before_first_stop = initial_distance / mpg
 
     return {
         "stops": output_stops,
@@ -284,7 +286,8 @@ def optimize_fuel_stops(
         "estimated_gallons_to_purchase": round(total_purchase_gallons, 3),
         "total_trip_fuel_gallons": round(total_distance / mpg, 3),
         "estimated_trip_distance_miles": round(total_distance, 2),
-        "initial_fuel_used_gallons": round(initial_gallons, 3),
+        "starting_tank_gallons": round(initial_gallons, 3),
+        "initial_fuel_consumed_before_first_stop_gallons": round(initial_consumed_before_first_stop, 3),
         "estimated_initial_fuel_cost": round(initial_cost, 2),
         "initial_fuel_reference_price_per_gallon": round(initial_price, 4),
         "initial_fuel_price_basis": "First selected station reference price used as a proxy for fuel already in the starting tank.",
