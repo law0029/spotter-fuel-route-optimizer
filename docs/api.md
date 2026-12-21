@@ -23,15 +23,11 @@ Example request:
 ```json
 {
   "start": "Dallas, TX",
-  "destination": "Atlanta, GA",
-  "max_range_miles": 500,
-  "mpg": 10,
-  "initial_fuel_fraction": 1,
-  "max_detour_miles": 15
+  "destination": "Atlanta, GA"
 }
 ```
 
-Vehicle fields are optional and default to the assessment values.
+The vehicle assumptions are fixed to the assessment values: 500-mile maximum range, 10 MPG and a full starting tank. The optimiser considers stations within a 15-mile cross-track corridor; this is an explicit modelling assumption, not a user-configurable setting.
 
 ### Successful response
 
@@ -41,6 +37,7 @@ The response contains:
 - `route.distance_miles`, `route.duration_minutes` and GeoJSON `route.geometry`
 - `vehicle` assumptions and derived tank capacity
 - `optimization.stops`, purchase quantities and costs
+- `optimization.estimated_total_trip_fuel_cost`, including a disclosed reference-price proxy for fuel already in the starting tank
 - `data_quality` labels for approximate coordinates and reference prices
 - `performance_ms` timings for geocoding, routing, station lookup, optimisation and total request processing
 - routing and map attribution
@@ -52,7 +49,3 @@ If a route exists but no feasible fuel-stop sequence can be found, the API retur
 ### Validation
 
 - `start` and `destination` are required strings.
-- `max_range_miles`: 50–1,500.
-- `mpg`: 1–100.
-- `initial_fuel_fraction`: greater than 0 and at most 1.
-- `max_detour_miles`: 0–100.
