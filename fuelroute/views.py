@@ -1,4 +1,5 @@
 from math import cos, radians
+import time
 
 from django.db.models import Count
 from django.shortcuts import render
@@ -43,11 +44,17 @@ def optimize_route(request):
     serializer = RouteRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     values = serializer.validated_data
+    request_started = time.perf_counter()
 
     try:
+        geocode_started = time.perf_counter()
         origin = geocode_address(values["start"])
         destination = geocode_address(values["destination"])
+        geocoding_ms = round((time.perf_counter() - geocode_started) * 1000, 2)
+
+        routing_started = time.perf_counter()
         route = get_driving_route(origin, destination)
+        routing_ms = round((time.perf_counter() - routing_started) * 1000, 2)
     except ExternalServiceError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
@@ -61,6 +68,7 @@ def optimize_route(request):
     min_lon = min(point[0] for point in coordinates) - lon_pad
     max_lon = max(point[0] for point in coordinates) + lon_pad
 
+    station_query_started = time.perf_counter()
     stations = list(FuelStation.objects.filter(
         latitude__isnull=False,
         longitude__isnull=False,
@@ -73,7 +81,9 @@ def optimize_route(request):
         "opis_id", "name", "address", "city", "state", "latitude", "longitude",
         "reference_price", "coordinate_precision",
     ))
+    station_query_ms = round((time.perf_counter() - station_query_started) * 1000, 2)
 
+    optimization_started = time.perf_counter()
     try:
         result = optimize_fuel_stops(
             route_coordinates=coordinates,
@@ -96,8 +106,16 @@ def optimize_route(request):
                 "candidate_stations": len(stations),
                 "message": "Import the supplied data and enrich station coordinates before optimising stops.",
             },
+            "performance_ms": {
+                "geocoding": geocoding_ms,
+                "routing": routing_ms,
+                "station_query": station_query_ms,
+                "optimisation": round((time.perf_counter() - optimization_started) * 1000, 2),
+                "total": round((time.perf_counter() - request_started) * 1000, 2),
+            },
         }, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
 
+    optimisation_ms = round((time.perf_counter() - optimization_started) * 1000, 2)
     approximate_count = sum(
         1 for stop in result["stops"]
         if stop["coordinate_precision"] != FuelStation.CoordinatePrecision.EXACT
@@ -123,4 +141,11 @@ def optimize_route(request):
             "station_candidates_evaluated": result["candidate_station_count"],
         },
         "attribution": "Routing: OSRM. Map data: OpenStreetMap contributors.",
+        "performance_ms": {
+            "geocoding": geocoding_ms,
+            "routing": routing_ms,
+            "station_query": station_query_ms,
+            "optimisation": optimisation_ms,
+            "total": round((time.perf_counter() - request_started) * 1000, 2),
+        },
     })
