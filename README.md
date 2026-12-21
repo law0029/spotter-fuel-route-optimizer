@@ -79,6 +79,15 @@ GeoNames matches are **city centroids**, not exact truck-stop locations. They ar
 
 For user-entered origin/destination lookup, Nominatim is cached and throttled. Its public service is limited to at most one request per second and discourages bulk geocoding; see https://operations.osmfoundation.org/policies/nominatim/.
 
+## Postman demonstration
+
+Import `postman/spotter-fuel-route-optimizer.postman_collection.json` into Postman. The collection includes:
+
+- Dallas → Atlanta: route geometry, fixed vehicle assumptions, stop plan and cost assertions.
+- Dallas → New York: multiple-stop feasibility and 500-mile leg assertions.
+
+The collection uses `{{baseUrl}}`, defaulting to `http://127.0.0.1:8000`. Start Django locally before running the requests.
+
 ## API
 
 - `GET /api/health/`
