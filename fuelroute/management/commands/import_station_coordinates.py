@@ -65,6 +65,11 @@ class Command(BaseCommand):
                 if station is None:
                     unknown_ids += 1
                     continue
+                if (
+                    station.coordinate_precision == FuelStation.CoordinatePrecision.EXACT
+                    and precision != FuelStation.CoordinatePrecision.EXACT
+                ):
+                    continue
                 station.latitude = latitude
                 station.longitude = longitude
                 station.coordinate_source = (
