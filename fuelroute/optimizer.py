@@ -1,0 +1,241 @@
+"""Route projection and minimum-cost feasible refuelling path selection."""
+from math import cos, radians, sin, asin, sqrt, inf
+
+
+EARTH_RADIUS_MILES = 3958.7613
+
+
+class NoFeasibleRoute(Exception):
+    pass
+
+
+def haversine_miles(lat1, lon1, lat2, lon2):
+    dlat = radians(lat2 - lat1)
+    dlon = radians(lon2 - lon1)
+    a = sin(dlat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon / 2) ** 2
+    return 2 * EARTH_RADIUS_MILES * asin(sqrt(min(1.0, a)))
+
+
+def _project_point_to_segment(lon, lat, a, b):
+    """Return (fraction, cross_track_miles) using a local equirectangular projection."""
+    mean_lat = radians((lat + a[1] + b[1]) / 3)
+    scale_x = cos(mean_lat)
+    ax, ay = a[0] * scale_x, a[1]
+    bx, by = b[0] * scale_x, b[1]
+    px, py = lon * scale_x, lat
+    dx, dy = bx - ax, by - ay
+    denom = dx * dx + dy * dy
+    fraction = 0.0 if denom == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / denom))
+    projected_lon = a[0] + fraction * (b[0] - a[0])
+    projected_lat = a[1] + fraction * (b[1] - a[1])
+    return fraction, haversine_miles(lat, lon, projected_lat, projected_lon)
+
+
+def project_station(route_coordinates, cumulative_miles, route_scale, station):
+    lon = float(station["longitude"])
+    lat = float(station["latitude"])
+    best_cross_track = inf
+    best_offset = None
+    for index in range(len(route_coordinates) - 1):
+        fraction, cross_track = _project_point_to_segment(
+            lon, lat, route_coordinates[index], route_coordinates[index + 1]
+        )
+        if cross_track < best_cross_track:
+            segment_length = cumulative_miles[index + 1] - cumulative_miles[index]
+            best_cross_track = cross_track
+            best_offset = (cumulative_miles[index] + fraction * segment_length) * route_scale
+    return best_offset, best_cross_track
+
+
+def _route_measurements(route_coordinates, route_distance_miles):
+    if len(route_coordinates) < 2:
+        raise ValueError("Route geometry must contain at least two coordinates.")
+    cumulative = [0.0]
+    for a, b in zip(route_coordinates, route_coordinates[1:]):
+        cumulative.append(cumulative[-1] + haversine_miles(a[1], a[0], b[1], b[0]))
+    if cumulative[-1] <= 0:
+        raise ValueError("Route geometry has zero length.")
+    return cumulative, route_distance_miles / cumulative[-1]
+
+
+def optimize_fuel_stops(
+    route_coordinates,
+    route_distance_miles,
+    stations,
+    max_range_miles=500.0,
+    mpg=10.0,
+    initial_fuel_fraction=1.0,
+    max_detour_miles=15.0,
+):
+    """Find the least-cost feasible sequence of stops.
+
+    The first tank is treated as already purchased. At the first selected station,
+    only the additional fuel needed beyond the remaining initial range is charged.
+    Subsequent stops buy exactly enough fuel to reach the next selected node.
+    """
+    if max_range_miles <= 0 or mpg <= 0:
+        raise ValueError("Range and MPG must be positive.")
+    if not 0 < initial_fuel_fraction <= 1:
+        raise ValueError("initial_fuel_fraction must be greater than 0 and at most 1.")
+    if max_detour_miles < 0:
+        raise ValueError("max_detour_miles cannot be negative.")
+
+    cumulative, route_scale = _route_measurements(route_coordinates, route_distance_miles)
+    initial_range = max_range_miles * initial_fuel_fraction
+
+    if route_distance_miles <= initial_range:
+        return {
+            "stops": [],
+            "total_estimated_purchase_cost": 0.0,
+            "estimated_gallons_to_purchase": 0.0,
+            "total_trip_fuel_gallons": round(route_distance_miles / mpg, 3),
+            "estimated_trip_distance_miles": round(route_distance_miles, 2),
+            "initial_fuel_used_gallons": round(route_distance_miles / mpg, 3),
+            "candidate_station_count": 0,
+        }
+
+    candidates = []
+    for station in stations:
+        if station.get("latitude") is None or station.get("longitude") is None:
+            continue
+        if station.get("reference_price") is None:
+            continue
+        offset, lateral = project_station(route_coordinates, cumulative, route_scale, station)
+        if offset is None or lateral > max_detour_miles:
+            continue
+        candidate = dict(station)
+        candidate["_offset"] = offset
+        candidate["_lateral"] = lateral
+        candidate["_price"] = float(station["reference_price"])
+        candidates.append(candidate)
+
+    candidates.sort(key=lambda item: (item["_offset"], item["_price"]))
+    if not candidates:
+        raise NoFeasibleRoute("No geocoded fuel stations were found within the route detour limit.")
+
+    count = len(candidates)
+    best_cost = [inf] * count
+    best_path = [None] * count
+    final_cost = inf
+    final_path = None
+    final_distance = None
+
+    # Enumerate the first refuelling stop. Initial fuel is already in the tank.
+    for first_index, first in enumerate(candidates):
+        distance_to_first = first["_offset"] + first["_lateral"]
+        if distance_to_first > initial_range:
+            continue
+        remaining_initial_range = initial_range - distance_to_first
+
+        distance_to_destination = (
+            route_distance_miles - first["_offset"] + first["_lateral"]
+        )
+        if remaining_initial_range < distance_to_destination <= max_range_miles:
+            gallons = (distance_to_destination - remaining_initial_range) / mpg
+            cost = gallons * first["_price"]
+            if cost < final_cost:
+                final_cost = cost
+                final_path = [{
+                    "station": first,
+                    "gallons": gallons,
+                    "leg_miles": distance_to_destination,
+                }]
+                final_distance = distance_to_first + distance_to_destination
+
+        for next_index in range(first_index + 1, count):
+            next_station = candidates[next_index]
+            leg = (
+                next_station["_offset"] - first["_offset"]
+                + first["_lateral"] + next_station["_lateral"]
+            )
+            if leg > max_range_miles:
+                break
+            # If the initial tank can reach the next station, the first stop is redundant.
+            if leg <= remaining_initial_range:
+                continue
+            gallons = (leg - remaining_initial_range) / mpg
+            cost = gallons * first["_price"]
+            if cost < best_cost[next_index]:
+                best_cost[next_index] = cost
+                best_path[next_index] = [{
+                    "station": first, "gallons": gallons, "leg_miles": leg
+                }]
+
+    # Once a station is reached after a paid leg, the tank is empty.
+    for current_index, current in enumerate(candidates):
+        if best_path[current_index] is None:
+            continue
+        distance_to_destination = (
+            route_distance_miles - current["_offset"] + current["_lateral"]
+        )
+        if distance_to_destination <= max_range_miles:
+            gallons = distance_to_destination / mpg
+            cost = best_cost[current_index] + gallons * current["_price"]
+            if cost < final_cost:
+                final_cost = cost
+                final_path = best_path[current_index] + [{
+                    "station": current, "gallons": gallons,
+                    "leg_miles": distance_to_destination,
+                }]
+                first = final_path[0]["station"]
+                final_distance = first["_offset"] + first["_lateral"]
+                final_distance += sum(edge["leg_miles"] for edge in final_path)
+
+        for next_index in range(current_index + 1, count):
+            next_station = candidates[next_index]
+            leg = (
+                next_station["_offset"] - current["_offset"]
+                + current["_lateral"] + next_station["_lateral"]
+            )
+            if leg > max_range_miles:
+                break
+            gallons = leg / mpg
+            cost = best_cost[current_index] + gallons * current["_price"]
+            if cost < best_cost[next_index]:
+                best_cost[next_index] = cost
+                best_path[next_index] = best_path[current_index] + [{
+                    "station": current, "gallons": gallons, "leg_miles": leg
+                }]
+
+    if final_path is None:
+        raise NoFeasibleRoute(
+            "No sequence of available stations can complete the route within the vehicle range. "
+            "Increase the detour limit or provide more station coordinates."
+        )
+
+    stops = []
+    for edge in final_path:
+        station = edge["station"]
+        gallons = edge["gallons"]
+        stops.append({
+            "opis_id": str(station["opis_id"]),
+            "name": station["name"],
+            "address": station.get("address", ""),
+            "city": station["city"],
+            "state": station["state"],
+            "latitude": float(station["latitude"]),
+            "longitude": float(station["longitude"]),
+            "reference_price_per_gallon": round(float(station["_price"]), 4),
+            "coordinate_precision": station.get("coordinate_precision", "unknown"),
+            "distance_from_route_miles": round(float(station["_lateral"]), 2),
+            "distance_from_start_miles": round(float(station["_offset"]), 2),
+            "gallons_to_purchase": round(float(gallons), 3),
+            "estimated_purchase_cost": round(float(gallons) * float(station["_price"]), 2),
+            "next_leg_miles": round(float(edge["leg_miles"]), 2),
+        })
+
+    total_purchase_gallons = sum(stop["gallons_to_purchase"] for stop in stops)
+    total_cost = sum(stop["estimated_purchase_cost"] for stop in stops)
+    first = final_path[0]["station"]
+    initial_distance = first["_offset"] + first["_lateral"]
+    total_distance = initial_distance + sum(edge["leg_miles"] for edge in final_path)
+
+    return {
+        "stops": stops,
+        "total_estimated_purchase_cost": round(total_cost, 2),
+        "estimated_gallons_to_purchase": round(total_purchase_gallons, 3),
+        "total_trip_fuel_gallons": round(total_distance / mpg, 3),
+        "estimated_trip_distance_miles": round(total_distance, 2),
+        "initial_fuel_used_gallons": round(initial_distance / mpg, 3),
+        "candidate_station_count": count,
+    }
