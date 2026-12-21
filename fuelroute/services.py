@@ -34,6 +34,22 @@ def _throttle(provider, minimum_interval=1.05):
         _last_request_at[provider] = time.monotonic()
 
 
+STATE_NAME_TO_CODE = {
+    "ALABAMA": "AL", "ALASKA": "AK", "ARIZONA": "AZ", "ARKANSAS": "AR",
+    "CALIFORNIA": "CA", "COLORADO": "CO", "CONNECTICUT": "CT", "DELAWARE": "DE",
+    "FLORIDA": "FL", "GEORGIA": "GA", "HAWAII": "HI", "IDAHO": "ID",
+    "ILLINOIS": "IL", "INDIANA": "IN", "IOWA": "IA", "KANSAS": "KS",
+    "KENTUCKY": "KY", "LOUISIANA": "LA", "MAINE": "ME", "MARYLAND": "MD",
+    "MASSACHUSETTS": "MA", "MICHIGAN": "MI", "MINNESOTA": "MN", "MISSISSIPPI": "MS",
+    "MISSOURI": "MO", "MONTANA": "MT", "NEBRASKA": "NE", "NEVADA": "NV",
+    "NEW HAMPSHIRE": "NH", "NEW JERSEY": "NJ", "NEW MEXICO": "NM", "NEW YORK": "NY",
+    "NORTH CAROLINA": "NC", "NORTH DAKOTA": "ND", "OHIO": "OH", "OKLAHOMA": "OK",
+    "OREGON": "OR", "PENNSYLVANIA": "PA", "RHODE ISLAND": "RI", "SOUTH CAROLINA": "SC",
+    "SOUTH DAKOTA": "SD", "TENNESSEE": "TN", "TEXAS": "TX", "UTAH": "UT",
+    "VERMONT": "VT", "VIRGINIA": "VA", "WASHINGTON": "WA", "WEST VIRGINIA": "WV",
+    "WISCONSIN": "WI", "WYOMING": "WY", "DISTRICT OF COLUMBIA": "DC",
+}
+
 def geocode_address(query):
     """Resolve a US city locally from the imported GeoNames-enriched station data.
 
@@ -55,7 +71,8 @@ def geocode_address(query):
     parts = [part.strip() for part in query.rsplit(",", 1)]
     if len(parts) != 2:
         raise LocationNotFound("Use a US city and two-letter state code, for example Dallas, TX.")
-    city, state = parts[0], parts[1].upper()
+    city, state_name = parts[0], parts[1].upper()
+    state = STATE_NAME_TO_CODE.get(state_name, state_name)
     if len(state) != 2 or not state.isalpha():
         raise LocationNotFound("Use a valid US state code, for example Dallas, TX.")
 

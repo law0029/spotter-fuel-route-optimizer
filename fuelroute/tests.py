@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 from unittest.mock import patch
 import tempfile
 
@@ -220,6 +220,11 @@ class RouteApiIntegrationTests(TestCase):
         self.assertEqual(result["longitude"], 6.8)
         self.assertEqual(result["coordinate_precision"], "approximate")
 
+    def test_full_state_name_resolves_locally(self):
+        result = geocode_address("Sample City, Texas")
+        self.assertEqual(result["latitude"], 0.0)
+        self.assertEqual(result["longitude"], 6.8)
+        self.assertEqual(result["coordinate_precision"], "approximate")
     def test_unknown_city_is_a_client_error(self):
         with patch("fuelroute.views.geocode_address", side_effect=LocationNotFound("Unknown US city.")):
             response = self.client.post(

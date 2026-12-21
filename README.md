@@ -22,7 +22,7 @@ A Django REST API and web interface that plans US driving routes and recommends 
 
 ## Data and reproducible setup
 
-The supplied assessment CSV contains station IDs, names, city/state, rack IDs, and retail-price observations. It does not contain coordinates or price timestamps. Place the CSV supplied with the assessment at `data/raw/fuel-prices-for-be-assessment.csv`.
+The supplied assessment CSV contains station IDs, names, city/state, rack IDs, and retail-price observations. It does not contain coordinates or price timestamps. The supplied assessment CSV is included at `data/raw/fuel-prices-for-be-assessment.csv`, so a fresh clone can be prepared without manually sourcing the dataset.
 
 The repository includes `data/processed/station-coordinates-geonames.csv`, a compact coordinate seed matched to the station IDs using GeoNames populated-place coordinates. These are **approximate city-centroid coordinates**, not exact forecourt positions. GeoNames attribution and licence details are in `data/processed/GEONAMES_ATTRIBUTION.md`.
 
@@ -43,7 +43,7 @@ The local city index is built from the imported station records and their commit
 
 ## Optimisation model
 
-A full tank implies 50 gallons (500 miles ? 10 MPG). The optimiser projects priced stations onto the OSRM route, removes stations more than 15 miles from the route corridor, and uses a dynamic-programming search over station and remaining-fuel states. It can buy extra fuel at a cheaper station and carry that fuel through a more expensive station. A $5 stop penalty discourages unnecessary stops; the normal pass avoids intermediate purchases below 2 gallons. A smaller final top-up is allowed only if it is necessary to reach the destination.
+A full tank implies 50 gallons (500 miles divided by 10 MPG). The optimiser projects priced stations onto the OSRM route, removes stations more than 15 miles from the route corridor, and uses a dynamic-programming search over station and remaining-fuel states. It can buy extra fuel at a cheaper station and carry that fuel through a more expensive station. A $5 stop penalty discourages unnecessary stops; the normal pass avoids intermediate purchases below 2 gallons. A smaller final top-up is allowed only if it is necessary to reach the destination.
 
 The station-to-station distance is an estimate based on along-route distance plus each station's cross-track distance. It is not a turn-by-turn road detour. The fuel price is the median of the source's distinct rack/price observations; because the source has no timestamps, it is a reference value, not a live pump quote.
 
@@ -68,17 +68,17 @@ The route response includes route distance/duration/geometry, vehicle assumption
 
 ## Postman demonstration
 
-Import `postman/spotter-fuel-route-optimizer.postman_collection.json` into Postman. It includes Dallas?Atlanta and Dallas?New York requests with route, stop, and range assertions. The collection uses `{{baseUrl}}`, defaulting to `http://127.0.0.1:8000`.
+Import `postman/spotter-fuel-route-optimizer.postman_collection.json` into Postman. It includes Dallas-to-Atlanta and Dallas-to-New-York requests with route, stop, and range assertions. The collection uses `{{baseUrl}}`, defaulting to `http://127.0.0.1:8000`.
 
 ## Verification
 
 Latest local verification during development:
 
-- `python manage.py check` ? passed.
-- `node --check static/js/app.js` ? passed.
-- `python manage.py test` ? 16 tests passed.
-- Dallas, TX ? Atlanta, GA: 784.06 miles, 1 stop, estimated en-route purchases $80.71.
-- Dallas, TX ? New York, NY: 1,550.82 miles, 3 stops, estimated en-route purchases $307.35.
+- `python manage.py check`: passed.
+- `node --check static/js/app.js`: passed.
+- `python manage.py test`: 17 tests passed.
+- Dallas, TX to Atlanta, GA: 784.06 miles, 1 stop, estimated en-route purchases $80.71.
+- Dallas, TX to New York, NY: 1,550.82 miles, 3 stops, estimated en-route purchases $307.35.
 
 These figures are local test results, not live-price guarantees. OSRM route geometry, station-centroid approximations, and the supplied reference prices all affect the estimates.
 
