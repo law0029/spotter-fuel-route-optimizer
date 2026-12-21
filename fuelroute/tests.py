@@ -1,6 +1,11 @@
+from pathlib import Path
+import tempfile
+
+from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from .models import FuelPriceObservation, FuelStation
 from .optimizer import NoFeasibleRoute, optimize_fuel_stops
 
 
@@ -32,8 +37,9 @@ class FuelOptimizerTests(TestCase):
         self.assertGreater(result["stops"][0]["gallons_to_purchase"], 0)
 
     def test_multiple_stops_make_long_route_feasible(self):
+        long_route = [[0.0, 0.0], [17.36, 0.0]]
         result = optimize_fuel_stops(
-            self.route, 1200,
+            long_route, 1200,
             [station(1, 4.0, 3.20), station(2, 7.2, 3.00),
              station(3, 10.8, 2.90), station(4, 14.0, 3.10)],
             max_range_miles=500, mpg=10, max_detour_miles=2,
@@ -51,6 +57,25 @@ class FuelOptimizerTests(TestCase):
                 self.route, 900, [station(1, 6.0, 2.00, latitude=2.0)],
                 max_range_miles=500, mpg=10, max_detour_miles=5,
             )
+
+
+class FuelImportTests(TestCase):
+    def test_import_deduplicates_exact_rows_and_preserves_distinct_prices(self):
+        content = (
+            "OPIS Truckstop ID,Truckstop Name,Address,City,State,Rack ID,Retail Price\n"
+            "100,Test Stop,I-10 EXIT 1,Sample City,TX,1,3.0000\n"
+            "100,Test Stop,I-10 EXIT 1,Sample City,TX,1,3.0000\n"
+            "100,Test Stop,I-10 EXIT 1,Sample City,TX,1,3.5000\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            csv_path = Path(directory) / "prices.csv"
+            csv_path.write_text(content, encoding="utf-8")
+            call_command("import_fuel_prices", str(csv_path), verbosity=0)
+
+        fuel_station = FuelStation.objects.get(opis_id="100")
+        self.assertEqual(fuel_station.observation_count, 2)
+        self.assertEqual(float(fuel_station.reference_price), 3.25)
+        self.assertEqual(FuelPriceObservation.objects.count(), 2)
 
 
 class HealthApiTests(TestCase):
