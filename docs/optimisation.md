@@ -51,11 +51,12 @@ The response reports:
 - recommended stop sequence
 - gallons to purchase at each stop
 - estimated purchase cost at each stop
-- total estimated purchase cost
+- total estimated purchase cost at recommended stops
 - total fuel consumed over the route including estimated station access distance
 - initial fuel consumed before the first stop
+- estimated total trip fuel cost, including fuel consumed from the starting tank
 
-The purchase-cost estimate excludes fuel already in the vehicle at trip start.
+The starting tank's fuel was purchased before the trip, so its original transaction price is not present in the supplied data. To provide a complete trip-cost estimate, the optimiser values the initial fuel consumed at the first selected stop's reference price. If no refuelling stop is required, it uses the nearest priced station in the route corridor as a proxy. This proxy price and its basis are returned explicitly. If no priced station is available, the total trip-cost estimate is null rather than a misleading zero. The separately reported refuelling purchase cost remains the sum of actual planned purchases at recommended stops.
 
 The objective is fuel-purchase cost only. The assessment does not specify a monetary value for driver time or stop overhead, so the optimiser does not invent one. A strict fuel-cost optimum can therefore include a small top-up at a nearby station when that improves the total fuel bill. The API reports each purchase quantity so this trade-off is visible.
 
