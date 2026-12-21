@@ -49,7 +49,13 @@ function showStops(stops) {
     const location = document.createElement("p");
     const precision = stop.coordinate_precision === "exact" ? "station-level location" : "approximate location";
     location.textContent = stop.city + ", " + stop.state + " · " + stop.next_leg_miles + " mi next leg · " + precision;
-    details.append(name, location);
+    const fuelDetails = document.createElement("p");
+    fuelDetails.className = "stop-fuel-details";
+    fuelDetails.textContent = stop.fuel_on_arrival_gallons.toFixed(2) + " gal on arrival ? "
+      + stop.gallons_to_purchase.toFixed(2) + " gal purchased ? "
+      + stop.fuel_after_refuelling_gallons.toFixed(2) + " gal after refuelling ("
+      + stop.range_after_refuelling_miles.toFixed(0) + " mi range)";
+    details.append(name, location, fuelDetails);
     const price = document.createElement("div");
     price.className = "stop-price";
     const cost = document.createElement("strong");

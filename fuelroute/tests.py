@@ -62,6 +62,13 @@ class FuelOptimizerTests(TestCase):
         self.assertGreaterEqual(len(result["stops"]), 2)
         self.assertTrue(all(stop["gallons_to_purchase"] <= 50 for stop in result["stops"]))
         self.assertTrue(all(stop["next_leg_miles"] <= 500 for stop in result["stops"]))
+        for stop in result["stops"]:
+            self.assertLessEqual(stop["range_after_refuelling_miles"], 500.0 + 1e-6)
+            self.assertAlmostEqual(
+                stop["fuel_after_refuelling_gallons"] - stop["fuel_on_arrival_gallons"],
+                stop["gallons_to_purchase"], places=2,
+            )
+            self.assertGreaterEqual(stop["range_after_refuelling_miles"] + 1e-6, stop["next_leg_miles"])
         self.assertAlmostEqual(
             result["estimated_total_trip_fuel_cost"],
             result["total_estimated_purchase_cost"] + result["estimated_initial_fuel_cost"],
@@ -191,6 +198,10 @@ class RouteApiIntegrationTests(TestCase):
         self.assertEqual(len(response.data["optimization"]["stops"]), 1)
         self.assertEqual(response.data["optimization"]["stops"][0]["opis_id"], "1001")
         self.assertGreater(response.data["optimization"]["total_estimated_purchase_cost"], 0)
+        stop = response.data["optimization"]["stops"][0]
+        self.assertIn("fuel_on_arrival_gallons", stop)
+        self.assertIn("fuel_after_refuelling_gallons", stop)
+        self.assertGreaterEqual(stop["range_after_refuelling_miles"], stop["next_leg_miles"])
         self.assertGreater(response.data["optimization"]["estimated_total_trip_fuel_cost"], 0)
         self.assertEqual(geocode.call_count, 2)
         driving_route.assert_called_once()

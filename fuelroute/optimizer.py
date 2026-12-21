@@ -217,7 +217,7 @@ def optimize_fuel_stops(
             purchase_range = max(0.0, leg - fuel_range)
             gallons = purchase_range / mpg
             if gallons > 1e-9:
-                stops.append((current, gallons, leg))
+                stops.append((current, gallons, leg, fuel_range, fuel_range + purchase_range))
                 fuel_range += purchase_range
             fuel_range -= leg
             total_distance += leg
@@ -230,7 +230,7 @@ def optimize_fuel_stops(
             purchase_range = max(0.0, destination_leg - fuel_range)
             gallons = purchase_range / mpg
             if gallons > 1e-9:
-                stops.append((current, gallons, destination_leg))
+                stops.append((current, gallons, destination_leg, fuel_range, fuel_range + purchase_range))
                 fuel_range += purchase_range
             fuel_range -= destination_leg
             total_distance += destination_leg
@@ -250,7 +250,7 @@ def optimize_fuel_stops(
         purchase_range = max(0.0, max_range_miles - fuel_range)
         gallons = purchase_range / mpg
         if gallons > 1e-9:
-            stops.append((current, gallons, leg))
+            stops.append((current, gallons, leg, fuel_range, fuel_range + purchase_range))
             fuel_range += purchase_range
         fuel_range -= leg
         total_distance += leg
@@ -262,7 +262,7 @@ def optimize_fuel_stops(
         raise NoFeasibleRoute("The selected fuel stops do not leave enough range to reach the destination.")
 
     output_stops = []
-    for station, gallons, next_leg in stops:
+    for station, gallons, next_leg, arrival_range, departure_range in stops:
         output_stops.append({
             "opis_id": str(station["opis_id"]),
             "name": station["name"],
@@ -275,6 +275,10 @@ def optimize_fuel_stops(
             "coordinate_precision": station.get("coordinate_precision", "unknown"),
             "distance_from_route_miles": round(float(station["_lateral"]), 2),
             "distance_from_start_miles": round(float(station["_offset"]), 2),
+            "fuel_on_arrival_gallons": round(float(arrival_range / mpg), 3),
+            "fuel_after_refuelling_gallons": round(float(departure_range / mpg), 3),
+            "range_on_arrival_miles": round(float(arrival_range), 2),
+            "range_after_refuelling_miles": round(float(departure_range), 2),
             "gallons_to_purchase": round(float(gallons), 3),
             "estimated_purchase_cost": round(float(gallons) * float(station["_price"]), 2),
             "next_leg_miles": round(float(next_leg), 2),

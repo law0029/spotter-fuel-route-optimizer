@@ -85,3 +85,7 @@ footer { display:flex; justify-content:space-between; gap:20px; padding:32px 0 2
 .leaflet-popup-content { font-size:11px; }
 @media (max-width:950px) { .workspace { grid-template-columns:1fr; }.control-panel { padding:22px; }.map-panel { min-height:450px; }.intro { align-items:flex-start; flex-direction:column; }.vehicle-chip { align-self:flex-start; }.metric-grid { grid-template-columns:repeat(2,1fr); } }
 @media (max-width:560px) { .topbar { height:65px; }.topbar-note { font-size:8px; }.shell { width:calc(100% - 28px); }.intro { padding:38px 0 25px; }.vehicle-chip { width:100%; justify-content:space-around; padding:13px 10px; }.workspace { gap:10px; }.control-panel { padding:18px; }.map-panel { min-height:390px; }#map { min-height:330px; }.metric-grid { gap:8px; }.metric-card { padding:14px; }.metric-card strong { font-size:24px; }.stop-card { grid-template-columns:36px minmax(0,1fr); }.stop-price { grid-column:2; text-align:left; }.results-heading { align-items:flex-start; flex-direction:column; }footer { flex-direction:column; } }
+
+
+/* Fuel-state breakdown makes every stop's range calculation auditable. */
+.stop-fuel-details { margin-top: 7px; color: #a9c4b8; font-size: 12px; line-height: 1.5; letter-spacing: .01em; }
