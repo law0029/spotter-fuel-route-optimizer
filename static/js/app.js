@@ -19,7 +19,8 @@ detour.addEventListener("input", () => {
 });
 
 function money(value) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value || 0);
+  if (value === null || value === undefined) return "Unavailable";
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
 }
 function clearMap() {
   if (routeLayer) map.removeLayer(routeLayer);
@@ -96,7 +97,7 @@ function renderResult(data) {
   const minutes = Math.round(data.route.duration_minutes % 60);
   document.getElementById("metric-duration").textContent = hours + "h " + minutes + "m";
   document.getElementById("metric-gallons").textContent = data.optimization.estimated_gallons_to_purchase;
-  document.getElementById("metric-cost").textContent = money(data.optimization.total_estimated_purchase_cost);
+  document.getElementById("metric-cost").textContent = money(data.optimization.estimated_total_trip_fuel_cost);
   document.getElementById("map-status").textContent = "ROUTE READY";
   showStops(data.optimization.stops);
   results.hidden = false;
