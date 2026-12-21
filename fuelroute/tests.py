@@ -68,6 +68,26 @@ class FuelOptimizerTests(TestCase):
             places=2,
         )
 
+    def test_buys_extra_at_cheaper_station_to_reduce_expensive_next_stop(self):
+        route = [[0.0, 0.0], [17.36, 0.0]]
+        result = optimize_fuel_stops(
+            route, 1200,
+            [
+                station(11, 4.0, 2.00),
+                station(12, 5.8, 3.00),
+                station(13, 11.6, 2.50),
+            ],
+            max_range_miles=500, mpg=10, max_detour_miles=2,
+        )
+        self.assertEqual(
+            [stop["opis_id"] for stop in result["stops"]],
+            ["11", "12", "13"],
+        )
+        self.assertAlmostEqual(result["stops"][0]["gallons_to_purchase"], 27.6, delta=0.2)
+        self.assertAlmostEqual(result["stops"][1]["gallons_to_purchase"], 2.4, delta=0.2)
+        self.assertAlmostEqual(result["stops"][2]["gallons_to_purchase"], 40.0, delta=0.2)
+        self.assertAlmostEqual(result["total_estimated_purchase_cost"], 162.4, delta=1.0)
+
     def test_detour_distance_does_not_hide_a_later_feasible_station(self):
         long_route = [[0.0, 0.0], [17.36, 0.0]]
         result = optimize_fuel_stops(
