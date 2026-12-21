@@ -37,7 +37,8 @@ The response contains:
 - `route.distance_miles`, `route.duration_minutes` and GeoJSON `route.geometry`
 - `vehicle` assumptions and derived tank capacity
 - `optimization.stops`, purchase quantities and costs
-- `optimization.estimated_total_trip_fuel_cost`, including a disclosed reference-price proxy for fuel already in the starting tank
+- `optimization.estimated_total_trip_fuel_cost`, including a disclosed reference-price proxy for the starting tank
+- `optimization.starting_tank_gallons` and `optimization.initial_fuel_consumed_before_first_stop_gallons`
 - `data_quality` labels for approximate coordinates and reference prices
 - `performance_ms` timings for geocoding, routing, station lookup, optimisation and total request processing
 - routing and map attribution
