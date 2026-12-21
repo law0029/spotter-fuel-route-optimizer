@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import patch
 import tempfile
 
 from django.core.management import call_command
@@ -104,4 +105,54 @@ class HealthApiTests(TestCase):
 
     def test_route_endpoint_validates_required_fields(self):
         response = APIClient().post("/api/routes/optimize/", {}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+
+
+class RouteApiIntegrationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        FuelStation.objects.create(
+            opis_id="1001",
+            name="Budget Truck Stop",
+            address="I-20 Exit 10",
+            city="Sample City",
+            state="TX",
+            latitude=0.0,
+            longitude=6.8,
+            coordinate_source="test fixture",
+            coordinate_precision=FuelStation.CoordinatePrecision.EXACT,
+            reference_price="2.500000",
+        )
+
+    @patch("fuelroute.views.get_driving_route")
+    @patch("fuelroute.views.geocode_address")
+    def test_route_api_returns_route_stop_and_cost(self, geocode, driving_route):
+        geocode.side_effect = [
+            {"latitude": 0.0, "longitude": 0.0, "display_name": "Dallas, TX", "cached": True},
+            {"latitude": 0.0, "longitude": 10.0, "display_name": "Houston, TX", "cached": True},
+        ]
+        driving_route.return_value = {
+            "distance_miles": 690.0,
+            "duration_minutes": 600.0,
+            "geometry": {"type": "LineString", "coordinates": [[0.0, 0.0], [10.0, 0.0]]},
+        }
+
+        response = self.client.post(
+            "/api/routes/optimize/",
+            {"start": "Dallas, TX", "destination": "Houston, TX"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["route"]["distance_miles"], 690.0)
+        self.assertEqual(len(response.data["optimization"]["stops"]), 1)
+        self.assertEqual(response.data["optimization"]["stops"][0]["opis_id"], "1001")
+        self.assertGreater(response.data["optimization"]["total_estimated_purchase_cost"], 0)
+        self.assertEqual(geocode.call_count, 2)
+        driving_route.assert_called_once()
+        self.assertIn("performance_ms", response.data)
+
+    def test_route_api_rejects_missing_start_and_destination(self):
+        response = self.client.post("/api/routes/optimize/", {"start": "Dallas, TX"}, format="json")
         self.assertEqual(response.status_code, 400)
