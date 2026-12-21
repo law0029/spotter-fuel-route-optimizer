@@ -107,7 +107,7 @@ The local Windows/Python 3.12 environment has passed:
 
 The supplied CSV imported 6,738 stations and 8,023 distinct rack/price observations from 8,151 source rows. The importer identified 26 exact duplicate rows and retained their source counts.
 
-GeoNames city-centroid enrichment added approximate coordinates to 6,573 stations across 3,773 matched city/state pairs. 165 stations remain without coordinates. All 6,573 enriched coordinates are explicitly labelled approximate.
+GeoNames city-centroid enrichment added approximate coordinates to 6,573 of the 6,626 US stations across 3,773 matched city/state pairs (about 99.2% US station coverage). 53 US stations did not match the city index. The other 112 of the 165 stations without coordinates are Canadian stations; the assessment route workflow is US-focused. All 6,573 enriched coordinates are explicitly labelled approximate.
 
 ### Local route smoke test
 
