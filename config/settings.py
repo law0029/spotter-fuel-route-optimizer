@@ -9,11 +9,6 @@ SECRET_KEY = env("SECRET_KEY", default="dev-only-change-me")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["127.0.0.1", "localhost"])
 OSRM_BASE_URL = env("OSRM_BASE_URL", default="https://router.project-osrm.org")
-GEOCODER_BASE_URL = env("GEOCODER_BASE_URL", default="https://nominatim.openstreetmap.org")
-GEOCODER_USER_AGENT = env(
-    "GEOCODER_USER_AGENT",
-    default="SpotterFuelOptimizer/1.0 (assessment project; replace contact email)",
-)
 
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
@@ -87,9 +82,4 @@ REST_FRAMEWORK = {
         "rest_framework.renderers.JSONRenderer",
         "rest_framework.renderers.BrowsableAPIRenderer",
     ],
-    "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
-    ],
-    "DEFAULT_THROTTLE_RATES": {"anon": "30/hour", "user": "120/hour"},
 }

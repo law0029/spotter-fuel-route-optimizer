@@ -1,23 +1,27 @@
-"""External geocoding and routing adapters with caching and request throttling."""
+"""Local city lookup and cached OSRM routing adapter."""
 import hashlib
 import json
 import threading
 import time
-from urllib.parse import urlencode
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
 
-from .models import GeocodeCache
+from .models import FuelStation, GeocodeCache
 
 
 class ExternalServiceError(Exception):
     pass
 
 
-_provider_locks = {"nominatim": threading.Lock(), "osrm": threading.Lock()}
-_last_request_at = {"nominatim": 0.0, "osrm": 0.0}
+class LocationNotFound(ExternalServiceError):
+    """The supplied place is not present in the local US city/station index."""
+    pass
+
+
+_provider_locks = {"osrm": threading.Lock()}
+_last_request_at = {"osrm": 0.0}
 
 
 def _throttle(provider, minimum_interval=1.05):
@@ -31,64 +35,66 @@ def _throttle(provider, minimum_interval=1.05):
 
 
 def geocode_address(query):
+    """Resolve a US city locally from the imported GeoNames-enriched station data.
+
+    This avoids two external geocoding calls per trip. The coordinate is a
+    city centroid and is explicitly returned as approximate.
+    """
     normalized = " ".join(query.strip().lower().split())
     if not normalized:
-        raise ExternalServiceError("A location is required.")
+        raise LocationNotFound("Enter a US city and state, for example Dallas, TX.")
+
     cached = GeocodeCache.objects.filter(normalized_query=normalized).first()
     if cached:
         return {
-            "latitude": cached.latitude,
-            "longitude": cached.longitude,
-            "display_name": cached.display_name,
-            "cached": True,
+            "latitude": cached.latitude, "longitude": cached.longitude,
+            "display_name": cached.display_name, "cached": True,
+            "coordinate_precision": "approximate",
         }
 
-    base_url = getattr(settings, "GEOCODER_BASE_URL", "https://nominatim.openstreetmap.org")
-    user_agent = getattr(
-        settings, "GEOCODER_USER_AGENT",
-        "SpotterFuelOptimizer/1.0 (assessment project; replace contact email)",
+    parts = [part.strip() for part in query.rsplit(",", 1)]
+    if len(parts) != 2:
+        raise LocationNotFound("Use a US city and two-letter state code, for example Dallas, TX.")
+    city, state = parts[0], parts[1].upper()
+    if len(state) != 2 or not state.isalpha():
+        raise LocationNotFound("Use a valid US state code, for example Dallas, TX.")
+
+    city_stations = FuelStation.objects.filter(
+        city__iexact=city, state__iexact=state,
+        latitude__isnull=False, longitude__isnull=False,
     )
-    _throttle("nominatim")
-    try:
-        response = requests.get(
-            f"{base_url.rstrip('/')}/search",
-            params={"q": query, "format": "jsonv2", "limit": 1, "countrycodes": "us"},
-            headers={"User-Agent": user_agent},
-            timeout=12,
+    station = city_stations.filter(
+        coordinate_precision=FuelStation.CoordinatePrecision.APPROXIMATE
+    ).order_by("opis_id").first() or city_stations.order_by("opis_id").first()
+    if station is None:
+        raise LocationNotFound(
+            f"'{query}' was not found in the local US city index. Check the city and state spelling."
         )
-        response.raise_for_status()
-        results = response.json()
-    except (requests.RequestException, ValueError) as exc:
-        raise ExternalServiceError(f"Geocoding service unavailable: {exc}") from exc
 
-    if not results:
-        raise ExternalServiceError(f"Could not locate '{query}'. Include city and state.")
-
-    try:
-        result = results[0]
-        latitude, longitude = float(result["lat"]), float(result["lon"])
-    except (KeyError, TypeError, ValueError, IndexError) as exc:
-        raise ExternalServiceError("Geocoding service returned an invalid location.") from exc
+    display_name = f"{station.city}, {station.state}, USA"
     GeocodeCache.objects.update_or_create(
         normalized_query=normalized,
         defaults={
-            "latitude": latitude,
-            "longitude": longitude,
-            "display_name": result.get("display_name", "")[:500],
-            "provider": "nominatim",
+            "latitude": station.latitude, "longitude": station.longitude,
+            "display_name": display_name, "provider": "GeoNames local city index",
         },
     )
     return {
-        "latitude": latitude,
-        "longitude": longitude,
-        "display_name": result.get("display_name", query),
-        "cached": False,
+        "latitude": station.latitude, "longitude": station.longitude,
+        "display_name": display_name, "cached": False,
+        "coordinate_precision": "approximate",
     }
 
 
 def get_driving_route(origin, destination):
+    # Cache identity is geographic, not metadata-dependent: the geocoder's
+    # cached flag/display name must not cause a duplicate OSRM request.
+    coordinates_key = [
+        [origin["latitude"], origin["longitude"]],
+        [destination["latitude"], destination["longitude"]],
+    ]
     cache_key = "osrm-route-" + hashlib.sha256(
-        json.dumps([origin, destination], sort_keys=True).encode()
+        json.dumps(coordinates_key, separators=(",", ":")).encode()
     ).hexdigest()
     cached = cache.get(cache_key)
     if cached:

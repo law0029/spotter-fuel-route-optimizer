@@ -64,5 +64,5 @@ class GeocodeCache(models.Model):
     latitude = models.FloatField()
     longitude = models.FloatField()
     display_name = models.CharField(max_length=500, blank=True)
-    provider = models.CharField(max_length=80, default="nominatim")
+    provider = models.CharField(max_length=80, default="local-city-index")
     created_at = models.DateTimeField(auto_now_add=True)

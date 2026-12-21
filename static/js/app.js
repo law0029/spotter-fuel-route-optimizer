@@ -48,11 +48,11 @@ function showStops(stops) {
     name.textContent = stop.name;
     const location = document.createElement("p");
     const precision = stop.coordinate_precision === "exact" ? "station-level location" : "approximate location";
-    location.textContent = stop.city + ", " + stop.state + " · " + stop.next_leg_miles + " mi next leg · " + precision;
+    location.textContent = stop.city + ", " + stop.state + " \u2192 " + stop.next_leg_miles + " mi next leg \u00b7 " + precision;
     const fuelDetails = document.createElement("p");
     fuelDetails.className = "stop-fuel-details";
-    fuelDetails.textContent = stop.fuel_on_arrival_gallons.toFixed(2) + " gal on arrival ? "
-      + stop.gallons_to_purchase.toFixed(2) + " gal purchased ? "
+    fuelDetails.textContent = stop.fuel_on_arrival_gallons.toFixed(2) + " gal on arrival \u00b7 "
+      + stop.gallons_to_purchase.toFixed(2) + " gal purchased \u00b7 "
       + stop.fuel_after_refuelling_gallons.toFixed(2) + " gal after refuelling ("
       + stop.range_after_refuelling_miles.toFixed(0) + " mi range)";
     details.append(name, location, fuelDetails);
@@ -61,7 +61,7 @@ function showStops(stops) {
     const cost = document.createElement("strong");
     cost.textContent = money(stop.estimated_purchase_cost);
     const gallons = document.createElement("small");
-    gallons.textContent = stop.gallons_to_purchase + " gal · " + money(stop.reference_price_per_gallon) + "/gal";
+    gallons.textContent = stop.gallons_to_purchase + " gal \u00d7 " + money(stop.reference_price_per_gallon) + "/gal";
     price.append(cost, gallons);
     card.append(number, details, price);
     container.append(card);
@@ -76,7 +76,7 @@ function renderRouteOnly(data) {
   addMarker(first[0], first[1], "Origin", "#6fb7ff");
   addMarker(last[0], last[1], "Destination", "#58bd8d");
   map.fitBounds(routeLayer.getBounds(), { padding: [28, 28] });
-  document.getElementById("map-status").textContent = "ROUTE FOUND · STOPS UNAVAILABLE";
+  document.getElementById("map-status").textContent = "ROUTE FOUND - STOPS UNAVAILABLE";
 }
 function renderResult(data) {
   clearMap();
@@ -86,8 +86,8 @@ function renderResult(data) {
   addMarker(data.destination.latitude, data.destination.longitude, "Destination", "#58bd8d");
   data.optimization.stops.forEach((stop, index) => {
     const popup = document.createElement("div");
-    popup.textContent = (index + 1) + ". " + stop.name + " — " + stop.city + ", " + stop.state
-      + " — " + money(stop.reference_price_per_gallon) + "/gal";
+    popup.textContent = (index + 1) + ". " + stop.name + " \u2014 " + stop.city + ", " + stop.state
+      + " \u00b7 " + money(stop.reference_price_per_gallon) + "/gal";
     markerLayer.addLayer(L.circleMarker([stop.latitude, stop.longitude], {
       radius: 8, color: "#f2c879", weight: 2, fillColor: "#f2c879", fillOpacity: .95
     }).bindPopup(popup));

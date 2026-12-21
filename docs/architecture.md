@@ -5,57 +5,55 @@
 ```mermaid
 flowchart TD
     UI[Leaflet web interface] --> API[Django REST API]
-    API --> GEO[Geocoding adapter]
+    API --> CITY[Local city/station coordinate index]
     API --> ROUTE[OSRM routing adapter]
     API --> DB[(SQLite / PostgreSQL)]
-    API --> OPT[Route-aware optimiser]
+    API --> OPT[Fuel-state dynamic-programming optimiser]
     OPT --> DB
     CSV[Assessment fuel-price CSV] --> INGEST[Fuel-price importer]
     INGEST --> DB
-    GN[GeoNames US dump] --> CITY[City-centroid enrichment]
-    CITY --> DB
-    COORD[Verified station-coordinate CSV] --> EXACT[Exact coordinate importer]
-    EXACT --> DB
+    GEO[GeoNames-derived coordinate seed] --> COORD[Station coordinate importer]
+    COORD --> DB
 ```
 
 ## Request lifecycle
 
-1. The client submits origin, destination and vehicle constraints.
-2. The API validates the request with Django REST Framework.
-3. Origin and destination are geocoded through the provider adapter. Successful results are persisted in `GeocodeCache`.
-4. OSRM returns the driving route, duration and GeoJSON geometry. Route responses are cached for six hours.
-5. The API queries fuel stations in the route bounding box.
-6. The optimiser projects candidate station coordinates onto the route, filters by maximum cross-track detour, and finds a least-cost feasible refuelling sequence.
-7. The response includes the route geometry, vehicle assumptions, stop sequence, estimated purchases and data-quality labels.
+1. The browser submits a US city/state origin and destination.
+2. Django REST Framework validates the request.
+3. The backend resolves both places locally from the imported station/city coordinate index. No external geocoder is called.
+4. OSRM returns the driving route, duration, and GeoJSON geometry. The six-hour cache key contains only the origin and destination latitude/longitude pairs.
+5. The API queries priced stations in the route bounding box.
+6. NumPy projects stations onto the route corridor and excludes stations outside the configured cross-track threshold.
+7. Dynamic programming searches station and remaining-range states, including fuel carried between stops.
+8. The response includes route geometry, a Google Maps directions URL with stop waypoints, vehicle assumptions, stop details, data-quality labels, and performance timings.
 
 ## Data model
 
-- `FuelStation`: one physical station per OPIS Truckstop ID, including optional coordinates and coordinate precision.
-- `FuelPriceObservation`: distinct station/rack/price observations, including the number of source rows represented.
-- `GeocodeCache`: persistent cache of origin/destination geocoding lookups.
+- `FuelStation`: one physical station per OPIS Truckstop ID, with coordinates, precision, and derived reference price.
+- `FuelPriceObservation`: distinct station/rack/price observations and source-row counts.
+- `GeocodeCache`: persistent local city lookup cache.
 
-The supplied source has no timestamp. The importer retains distinct rack/price observations and computes the station reference price as the median of those observations. It does not claim the result is a current price.
+The source price file has no timestamp. The importer retains distinct rack/price observations and computes a median reference price; it does not call it a current price.
 
 ## Coordinate enrichment
 
-The assessment CSV has no latitude/longitude columns.
-
-1. `import_geonames_cities` can attach approximate city-centroid coordinates from the GeoNames US dump.
-2. `import_station_coordinates` accepts verified station coordinates and marks them as exact or approximate.
-3. Exact coordinates replace approximate centroids. The city-centroid command only fills missing coordinates.
-
-The UI and API expose coordinate precision. A city centroid is not represented as an exact truck-stop location.
+The supplied fuel-price CSV has no coordinates. A compact GeoNames-derived coordinate seed is committed in `data/processed/station-coordinates-geonames.csv`. The seed maps station IDs to populated-place city centroids and is imported after the fuel-price CSV. These coordinates are labelled approximate. Exact station coordinates can replace them using `import_station_coordinates`. Attribution is in `data/processed/GEONAMES_ATTRIBUTION.md`.
 
 ## External service controls
 
-- Nominatim requests use an identifying User-Agent, a one-request-per-second process-local throttle, and a persistent database cache.
-- OSRM requests use a one-request-per-second process-local throttle and a six-hour route cache.
-- Public demo services are best-effort and not production SLAs. For multiple web workers, use a shared Redis-backed lock/cache or a provider with an appropriate service agreement.
-- Routing and map attribution are displayed in the interface.
+- City/state resolution uses the local station/city index; no Nominatim request is made. Unknown local city entries return HTTP 400.
+- OSRM is the only per-trip external service call. Requests are throttled to respect the public demo service and cached for six hours.
+- DRF request throttling is not configured, so anonymous assessment reviewers are not blocked by the previous 30-requests/hour application limit.
+- Public OSRM availability is best-effort and not a production SLA.
+
+## Fuel-state dynamic programming
+
+The state records the current candidate station and remaining driving range in one-mile units. At a station, the algorithm considers feasible purchases up to the 500-mile tank range, applies the station's fuel price and a $5 stop penalty, then carries remaining fuel into reachable later stations. Intermediate purchases are normally at least 2 gallons; a smaller final purchase is allowed only as a fallback when required to reach the destination.
 
 ## Performance considerations
 
-- Only stations within a route bounding box are loaded from the database.
-- Route projection geometry is sampled to a maximum of 1,500 vertices for candidate matching.
-- The optimiser evaluates a forward acyclic graph of feasible station transitions.
-- No route request is made per fuel station; station access distance is approximated from cross-track distance to keep external calls low.
+- Only stations in the route bounding box are queried.
+- Route geometry is sampled to a maximum of 1,500 vertices for station projection.
+- Identical coordinate points are collapsed to the cheapest station record at that point.
+- The dynamic-programming state space is bounded by the 500-mile range.
+- No external route request is made per station; station access distance is an explicitly approximate corridor estimate.

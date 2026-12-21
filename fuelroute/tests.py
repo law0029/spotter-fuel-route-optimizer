@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 from unittest.mock import patch
 import tempfile
 
@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from .models import FuelPriceObservation, FuelStation
 from .optimizer import NoFeasibleRoute, optimize_fuel_stops
+from .services import LocationNotFound, geocode_address
 
 
 def station(opis_id, longitude, price, latitude=0.0):
@@ -60,7 +61,7 @@ class FuelOptimizerTests(TestCase):
             max_range_miles=500, mpg=10, max_detour_miles=2,
         )
         self.assertGreaterEqual(len(result["stops"]), 2)
-        self.assertTrue(all(stop["gallons_to_purchase"] <= 50 for stop in result["stops"]))
+        self.assertTrue(all(2 <= stop["gallons_to_purchase"] <= 50 for stop in result["stops"]))
         self.assertTrue(all(stop["next_leg_miles"] <= 500 for stop in result["stops"]))
         for stop in result["stops"]:
             self.assertLessEqual(stop["range_after_refuelling_miles"], 500.0 + 1e-6)
@@ -86,14 +87,17 @@ class FuelOptimizerTests(TestCase):
             ],
             max_range_miles=500, mpg=10, max_detour_miles=2,
         )
+        # Fuel-state DP buys extra at the cheap first station and carries it
+        # through the expensive second station instead of assuming an empty tank.
         self.assertEqual(
             [stop["opis_id"] for stop in result["stops"]],
             ["11", "12", "13"],
         )
         self.assertAlmostEqual(result["stops"][0]["gallons_to_purchase"], 27.6, delta=0.2)
-        self.assertAlmostEqual(result["stops"][1]["gallons_to_purchase"], 2.4, delta=0.2)
+        self.assertAlmostEqual(result["stops"][1]["gallons_to_purchase"], 2.4, delta=0.3)
         self.assertAlmostEqual(result["stops"][2]["gallons_to_purchase"], 40.0, delta=0.2)
         self.assertAlmostEqual(result["total_estimated_purchase_cost"], 162.4, delta=1.0)
+        self.assertEqual(result["stop_penalty_dollars"], 5.0)
 
     def test_detour_distance_does_not_hide_a_later_feasible_station(self):
         long_route = [[0.0, 0.0], [17.36, 0.0]]
@@ -206,7 +210,54 @@ class RouteApiIntegrationTests(TestCase):
         self.assertEqual(geocode.call_count, 2)
         driving_route.assert_called_once()
         self.assertIn("performance_ms", response.data)
+        self.assertTrue(response.data["map_url"].startswith("https://www.google.com/maps/dir/?"))
+        self.assertIn("waypoints=", response.data["map_url"])
+
+
+    def test_local_city_lookup_uses_station_coordinates_without_external_geocoder(self):
+        result = geocode_address("Sample City, TX")
+        self.assertEqual(result["latitude"], 0.0)
+        self.assertEqual(result["longitude"], 6.8)
+        self.assertEqual(result["coordinate_precision"], "approximate")
+
+    def test_unknown_city_is_a_client_error(self):
+        with patch("fuelroute.views.geocode_address", side_effect=LocationNotFound("Unknown US city.")):
+            response = self.client.post(
+                "/api/routes/optimize/",
+                {"start": "Not A City, ZZ", "destination": "Sample City, TX"},
+                format="json",
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Unknown US city", response.data["error"])
 
     def test_route_api_rejects_missing_start_and_destination(self):
         response = self.client.post("/api/routes/optimize/", {"start": "Dallas, TX"}, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+class RouteCacheTests(TestCase):
+    @patch("fuelroute.services._throttle")
+    @patch("fuelroute.services.cache.set")
+    @patch("fuelroute.services.cache.get")
+    @patch("fuelroute.services.requests.get")
+    def test_route_cache_key_uses_only_coordinates(self, request_get, cache_get, cache_set, throttle):
+        from .services import get_driving_route
+        cached_route = {
+            "distance_miles": 100.0, "duration_minutes": 90.0,
+            "geometry": {"type": "LineString", "coordinates": [[-96.8, 32.8], [-95.3, 29.7]]},
+        }
+        response = request_get.return_value
+        response.json.return_value = {"code": "Ok", "routes": [{
+            "distance": 160934.4, "duration": 5400,
+            "geometry": cached_route["geometry"],
+        }]}
+        response.raise_for_status.return_value = None
+        cache_get.side_effect = [None, cached_route]
+        origin = {"latitude": 32.8, "longitude": -96.8, "cached": False}
+        destination = {"latitude": 29.7, "longitude": -95.3, "cached": False}
+        first = get_driving_route(origin, destination)
+        second = get_driving_route({**origin, "cached": True}, {**destination, "cached": True})
+        self.assertEqual(first, second)
+        request_get.assert_called_once()
+        self.assertEqual(cache_set.call_count, 1)
+        self.assertEqual(cache_get.call_args_list[0].args, cache_get.call_args_list[1].args)

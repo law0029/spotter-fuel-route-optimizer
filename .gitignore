@@ -20,3 +20,5 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+!data/processed/station-coordinates-geonames.csv
+!data/processed/GEONAMES_ATTRIBUTION.md

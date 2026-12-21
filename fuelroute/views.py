@@ -1,5 +1,6 @@
 from math import cos, radians
 import time
+from urllib.parse import urlencode
 
 from django.db.models import Count
 from django.shortcuts import render
@@ -10,7 +11,7 @@ from rest_framework.response import Response
 from .models import FuelPriceObservation, FuelStation
 from .optimizer import NoFeasibleRoute, optimize_fuel_stops
 from .serializers import RouteRequestSerializer
-from .services import ExternalServiceError, geocode_address, get_driving_route
+from .services import ExternalServiceError, LocationNotFound, geocode_address, get_driving_route
 
 
 MAX_RANGE_MILES = 500.0
@@ -44,6 +45,18 @@ def station_stats(request):
     })
 
 
+def build_map_url(origin, destination, stops=None):
+    parameters = {
+        "api": "1", "origin": origin["display_name"],
+        "destination": destination["display_name"], "travelmode": "driving",
+    }
+    if stops:
+        parameters["waypoints"] = "|".join(
+            f"{stop['latitude']},{stop['longitude']}" for stop in stops
+        )
+    return "https://www.google.com/maps/dir/?" + urlencode(parameters)
+
+
 @api_view(["POST"])
 def optimize_route(request):
     serializer = RouteRequestSerializer(data=request.data)
@@ -60,6 +73,8 @@ def optimize_route(request):
         routing_started = time.perf_counter()
         route = get_driving_route(origin, destination)
         routing_ms = round((time.perf_counter() - routing_started) * 1000, 2)
+    except LocationNotFound as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     except ExternalServiceError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
@@ -102,6 +117,7 @@ def optimize_route(request):
     except (NoFeasibleRoute, ValueError) as exc:
         return Response({
             "error": str(exc),
+            "map_url": build_map_url(origin, destination),
             "route": {
                 "distance_miles": round(route["distance_miles"], 2),
                 "duration_minutes": round(route["duration_minutes"], 1),
@@ -125,7 +141,10 @@ def optimize_route(request):
         1 for stop in result["stops"]
         if stop["coordinate_precision"] != FuelStation.CoordinatePrecision.EXACT
     )
+    map_url = build_map_url(origin, destination, result["stops"])
+
     return Response({
+        "map_url": map_url,
         "origin": {"query": values["start"], **origin},
         "destination": {"query": values["destination"], **destination},
         "route": {

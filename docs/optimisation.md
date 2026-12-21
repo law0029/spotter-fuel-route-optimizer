@@ -1,66 +1,34 @@
 # Fuel-stop optimisation model
 
-## Vehicle model
+## Vehicle assumptions
 
-Assessment defaults:
+- Maximum driving range on a full tank: 500 miles.
+- Fuel efficiency: 10 miles per US gallon.
+- Implied tank capacity: 50 gallons.
+- Starting tank: full.
 
-- Maximum range per full tank: 500 miles
-- Fuel efficiency: 10 miles per US gallon
-- Implied tank capacity: 50 gallons
-- Initial tank: full at trip start
+## Route projection and candidate stations
 
-## Route projection
+OSRM supplies route geometry and total driving distance. The optimiser projects each station onto the route and calculates its progress along the route and its cross-track distance. Stations more than 15 miles from the route corridor are excluded. Identical coordinate points are collapsed to the lowest-price record because city-centroid enrichment cannot distinguish stations sharing the same approximate point.
 
-The OSRM route supplies GeoJSON coordinates and total driving distance. Route vertices are converted to cumulative miles and scaled to the OSRM distance.
+Estimated travel distance between two stations is the along-route distance between their projections plus both stations' cross-track distances. This is a corridor estimate, not a turn-by-turn road detour. Coordinates derived from GeoNames are city-centroid approximations, not exact forecourt positions.
 
-For each geocoded station, the optimiser finds the nearest route segment and calculates:
+## Fuel-state dynamic programming
 
-- `route_offset_miles`: progress along the route
-- `cross_track_miles`: lateral distance from the route
+The optimiser uses a bounded dynamic-programming state: **candidate station + remaining driving range**. Remaining range is represented in whole miles. Each route leg is rounded up to the next whole mile before a transition is accepted, making the range check conservative.
 
-Stations more than 15 miles cross-track from the route are excluded. This fixed corridor is an explicit modelling assumption.
+The initial full tank creates starting states for every candidate station reachable within 500 miles. At each station, the algorithm considers possible departure fuel levels up to the 500-mile tank limit. It can buy additional fuel, carry unused fuel to the next station, and buy less at a more expensive station later. This is important: the algorithm does not assume the tank becomes empty at every stop.
 
-The approximate distance from station A to station B is:
+For each purchase, the estimated fuel cost is calculated using the current station's reference price. The optimisation objective adds a fixed **$5 penalty per refuelling stop**, which discourages unnecessary stops. The normal pass requires at least 2 gallons at every stop. If no route is possible under that rule, a fallback pass may allow a smaller final top-up only when it is needed to reach the destination; intermediate stops still require at least 2 gallons.
 
-`along-route distance + cross-track(A) + cross-track(B)`
-
-This estimates leaving the route to reach A and rejoining it before travelling to B. It is not a turn-by-turn detour route. City-centroid coordinates introduce additional positional uncertainty.
-
-## Feasible refuelling sequence
-
-The planner carries the remaining fuel range between every stop. At each station it evaluates all later stations reachable within a full tank:
-
-- If a cheaper station is reachable, it purchases only enough fuel to reach the cheapest reachable option.
-- If no cheaper station is reachable, it fills the tank and proceeds to the furthest reachable station.
-- If the destination is reachable on the current fuel, it purchases only what is needed to finish.
-- The starting vehicle is assumed to have a full 50-gallon tank; no purchase is made at the origin.
-
-This look-ahead strategy can buy extra at a cheaper station to reduce a later purchase at a more expensive station. It avoids treating every stop as if the tank were empty on arrival. Its cost objective assumes no monetary penalty for making a stop; therefore small top-ups can still be rational when a cheaper station is close. Station access distances remain geometric estimates, not turn-by-turn detours.
+The dynamic programme compares complete feasible paths and selects the lowest objective cost among the available candidate stations. It respects the 500-mile range at every transition. Its result is optimal within the discretised range model and the supplied candidate/coordinate assumptions, not a guarantee of the globally cheapest real-world journey.
 
 ## Cost interpretation
 
-For a refuelling leg:
+The API reports fuel purchased at each stop separately from the estimated cost of fuel already in the starting tank. The original price paid for the starting tank is not in the source data, so the application values the full starting tank using the first selected stop's reference price as an explicitly labelled proxy. The optimisation objective is purchase cost plus stop penalties; the displayed purchase total excludes the penalties.
 
-`purchase gallons = required additional miles / MPG`
-
-`estimated purchase cost = purchase gallons × station reference price`
-
-The response reports:
-
-- recommended stop sequence
-- gallons to purchase at each stop
-- estimated purchase cost at each stop
-- total estimated purchase cost at recommended stops
-- total fuel consumed over the route including estimated station access distance
-- initial fuel consumed before the first stop
-- estimated total trip fuel cost, including fuel consumed from the starting tank
-
-The starting tank's fuel was purchased before the trip, so its original transaction price is not present in the supplied data. For trips that require refuelling, the optimiser values the full starting tank (50 gallons under the assessment assumptions) at the first selected refuelling station's reference price. If no refuelling stop is required, it values only the fuel consumed on the trip at the nearest priced station in the route corridor. This proxy price and its basis are returned explicitly. If no priced station is available, the total trip-cost estimate is null rather than a misleading zero. The separately reported refuelling purchase cost remains the sum of actual planned purchases at recommended stops. Fuel consumed before the first stop is reported separately from the full starting-tank quantity.
-
-The objective is fuel-purchase cost only. The assessment does not specify a monetary value for driver time or stop overhead, so the optimiser does not invent one. A strict fuel-cost optimum can therefore include a small top-up at a nearby station when that improves the total fuel bill. The API reports each purchase quantity so this trade-off is visible.
+The response includes fuel on arrival, gallons purchased, fuel after refuelling, next-leg distance, estimated purchase cost, the stop penalty, and the resulting objective value. This makes the planner's decisions auditable.
 
 ## Price and coordinate confidence
 
-The source price file has no observation timestamp. Each station's reference price is the median of distinct rack/price observations; it is not a live quote.
-
-GeoNames city centroids are marked `approximate`. Import verified station coordinates to improve route projection and detour estimates. The optimiser does not conceal these limitations.
+The source price file has no observation timestamp. The reference price is the median of distinct rack/price observations and is not a live quote. GeoNames city centroids are marked `approximate`; exact station coordinates should replace them when available.
