@@ -185,6 +185,9 @@ class RouteApiIntegrationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["route"]["distance_miles"], 690.0)
+        self.assertEqual(response.data["vehicle"]["max_range_miles"], 500.0)
+        self.assertEqual(response.data["vehicle"]["mpg"], 10.0)
+        self.assertEqual(response.data["vehicle"]["tank_capacity_gallons"], 50.0)
         self.assertEqual(len(response.data["optimization"]["stops"]), 1)
         self.assertEqual(response.data["optimization"]["stops"][0]["opis_id"], "1001")
         self.assertGreater(response.data["optimization"]["total_estimated_purchase_cost"], 0)
