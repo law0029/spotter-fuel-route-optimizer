@@ -65,7 +65,19 @@ Coordinate enrichment is a separate, explicit step. Supply a CSV with `OPIS Truc
 python manage.py import_station_coordinates data/processed/station-coordinates.csv --default-precision exact --source "verified-geocoder"
 ```
 
-Use `Coordinate Precision=approximate` for city-centroid matches. The API reports the precision of every recommended stop. Do not run bulk geocoding against a public provider without respecting its policy and caching every result.
+Use `Coordinate Precision=approximate` for city-centroid matches. The API reports the precision of every recommended stop.
+
+For a zero-key city-level fallback, download the GeoNames US dump and import its populated-place coordinates:
+
+```powershell
+Invoke-WebRequest https://download.geonames.org/export/dump/US.zip -OutFile data/raw/US.zip
+Expand-Archive data/raw/US.zip -DestinationPath data/raw/geonames -Force
+python manage.py import_geonames_cities data/raw/geonames/US.txt
+```
+
+GeoNames matches are **city centroids**, not exact truck-stop locations. They are marked `approximate` in the API and UI. Exact station coordinates should replace them when available. GeoNames data is provided under CC BY 4.0; retain attribution and review its terms: https://www.geonames.org/export/.
+
+For user-entered origin/destination lookup, Nominatim is cached and throttled. Its public service is limited to at most one request per second and discourages bulk geocoding; see https://operations.osmfoundation.org/policies/nominatim/.
 
 ## API
 
