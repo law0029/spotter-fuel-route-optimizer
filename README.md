@@ -17,7 +17,7 @@ A Django REST API and web interface for planning long-distance US driving routes
 - **OSRM** for driving-route geometry and distance.
 - **OpenStreetMap/Nominatim** behind a replaceable geocoding adapter, with request throttling and persistent caching.
 - **Leaflet** for the map.
-- A route-aware, cheaper-station look-ahead refuelling strategy that carries remaining fuel between stops.
+- A route-aware, cheaper-station look-ahead refuelling strategy that carries remaining fuel between stops, with NumPy-vectorised station projection.
 - CSV ingestion preserves source observations and records data-quality metrics.
 
 ## Important dataset limitations
@@ -102,7 +102,7 @@ The local Windows/Python 3.12 environment has passed:
 
 - `python manage.py check`
 - `python manage.py makemigrations --check --dry-run`
-- `python manage.py test` — 12 tests passed
+- `python manage.py test` — 13 tests passed
 - Local HTTP smoke checks for the home page, CSS, JavaScript, health endpoint and station statistics
 
 The supplied CSV imported 6,738 stations and 8,023 distinct rack/price observations from 8,151 source rows. The importer identified 26 exact duplicate rows and retained their source counts.
@@ -115,4 +115,4 @@ A live local API request for Dallas, TX → Atlanta, GA returned a 784.06-mile O
 
 This is a verification example, not a promise of current pump pricing. The source file has no price timestamps and the station position used in this run was a city-centroid approximation.
 
-A second local smoke test for Dallas, TX → New York, NY returned a 1,550.82-mile route and six feasible stops. The response exposed stage timings for geocoding, routing, station lookup and optimisation. The API distinguishes total trip fuel cost (including an explicitly priced proxy for fuel already in the starting tank) from the cost of purchases at recommended stops.
+A second local smoke test for Dallas, TX → New York, NY returned a 1,550.82-mile route and six feasible stops. The response exposed stage timings for geocoding, routing, station lookup and optimisation. The API distinguishes total trip fuel cost (including an explicitly priced proxy for the full starting tank) from the cost of purchases at recommended stops. Cached Dallas → New York requests completed in about 0.33–0.35 seconds on the local development machine; timings are environment-dependent.
