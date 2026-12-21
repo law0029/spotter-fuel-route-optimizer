@@ -1,6 +1,7 @@
 const map = L.map("map", { scrollWheelZoom: true }).setView([39.5, -98.35], 4);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
+  referrerPolicy: "strict-origin-when-cross-origin",
   attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
 
