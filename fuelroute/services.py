@@ -1,8 +1,10 @@
 """Local city lookup and cached OSRM routing adapter."""
 import hashlib
 import json
+import re
 import threading
 import time
+import unicodedata
 
 import requests
 from django.conf import settings
@@ -50,8 +52,12 @@ STATE_NAME_TO_CODE = {
     "WISCONSIN": "WI", "WYOMING": "WY", "DISTRICT OF COLUMBIA": "DC",
 }
 
+def _normalize_place(value):
+    ascii_value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", ascii_value.casefold()).strip()
+
 def geocode_address(query):
-    """Resolve a US city locally from the imported GeoNames-enriched station data.
+    """Resolve a US city locally from the imported GeoNames populated-place index.
 
     This avoids two external geocoding calls per trip. The coordinate is a
     city centroid and is explicitly returned as approximate.
@@ -76,6 +82,27 @@ def geocode_address(query):
     if len(state) != 2 or not state.isalpha():
         raise LocationNotFound("Use a valid US state code, for example Dallas, TX.")
 
+    canonical_query = f"{_normalize_place(city)}, {state.lower()}"
+    city_cached = GeocodeCache.objects.filter(normalized_query=canonical_query).first()
+    if city_cached:
+        if normalized != canonical_query:
+            GeocodeCache.objects.update_or_create(
+                normalized_query=normalized,
+                defaults={
+                    "latitude": city_cached.latitude,
+                    "longitude": city_cached.longitude,
+                    "display_name": city_cached.display_name,
+                    "provider": city_cached.provider,
+                },
+            )
+        return {
+            "latitude": city_cached.latitude,
+            "longitude": city_cached.longitude,
+            "display_name": city_cached.display_name,
+            "cached": True,
+            "coordinate_precision": "approximate",
+        }
+
     city_stations = FuelStation.objects.filter(
         city__iexact=city, state__iexact=state,
         latitude__isnull=False, longitude__isnull=False,
@@ -89,13 +116,13 @@ def geocode_address(query):
         )
 
     display_name = f"{station.city}, {station.state}, USA"
-    GeocodeCache.objects.update_or_create(
-        normalized_query=normalized,
-        defaults={
-            "latitude": station.latitude, "longitude": station.longitude,
-            "display_name": display_name, "provider": "GeoNames local city index",
-        },
-    )
+    defaults = {
+        "latitude": station.latitude, "longitude": station.longitude,
+        "display_name": display_name, "provider": "GeoNames local city index",
+    }
+    GeocodeCache.objects.update_or_create(normalized_query=canonical_query, defaults=defaults)
+    if normalized != canonical_query:
+        GeocodeCache.objects.update_or_create(normalized_query=normalized, defaults=defaults)
     return {
         "latitude": station.latitude, "longitude": station.longitude,
         "display_name": display_name, "cached": False,

@@ -23,3 +23,4 @@ data/processed/*
 !data/processed/station-coordinates-geonames.csv
 !data/processed/GEONAMES_ATTRIBUTION.md
 !data/raw/fuel-prices-for-be-assessment.csv
+!data/processed/us-cities-geonames.csv

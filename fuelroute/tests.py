@@ -6,7 +6,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from .models import FuelPriceObservation, FuelStation
+from .models import FuelPriceObservation, FuelStation, GeocodeCache
 from .optimizer import NoFeasibleRoute, optimize_fuel_stops
 from .services import LocationNotFound, geocode_address
 
@@ -127,6 +127,23 @@ class FuelOptimizerTests(TestCase):
 
 
 class FuelImportTests(TestCase):
+    def test_geonames_city_index_imports_and_resolves_full_state_names(self):
+        content = (
+            "city,state,latitude,longitude,population,geoname_id\n"
+            "New York,NY,40.7128,-74.0060,8800000,5128581\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            csv_path = Path(directory) / "us-cities.csv"
+            csv_path.write_text(content, encoding="utf-8")
+            call_command("import_geonames_city_index", str(csv_path), verbosity=0)
+
+        from .services import geocode_address
+        result = geocode_address("New York, New York")
+        self.assertEqual(result["latitude"], 40.7128)
+        self.assertEqual(result["longitude"], -74.0060)
+        self.assertEqual(result["coordinate_precision"], "approximate")
+        self.assertTrue(GeocodeCache.objects.filter(normalized_query="new york, new york").exists())
+
     def test_import_deduplicates_exact_rows_and_preserves_distinct_prices(self):
         content = (
             "OPIS Truckstop ID,Truckstop Name,Address,City,State,Rack ID,Retail Price\n"

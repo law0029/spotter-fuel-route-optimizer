@@ -36,10 +36,11 @@ Copy-Item .env.example .env
 python manage.py migrate
 python manage.py import_fuel_prices data/raw/fuel-prices-for-be-assessment.csv
 python manage.py import_station_coordinates data/processed/station-coordinates-geonames.csv --default-precision approximate --source "GeoNames city centroid"
+python manage.py import_geonames_city_index data/processed/us-cities-geonames.csv
 python manage.py runserver
 ```
 
-The local city index is built from the imported station records and their committed coordinates. If a city/state pair is not represented in the local dataset, the API returns HTTP 400 with a clear input/data-coverage message instead of reporting an external-service outage. The application does not bulk-geocode stations.
+The local city index is preloaded from the committed GeoNames US populated-place dataset (178,235 city/state entries), so origins and destinations do not need external geocoding calls. The station-coordinate seed separately enriches the fuel stations for route-corridor matching. If a city/state pair is not represented in the local dataset, the API returns HTTP 400 with a clear input/data-coverage message instead of reporting an external-service outage. The application does not bulk-geocode stations.
 
 ## Optimisation model
 
