@@ -1,0 +1,118 @@
+{
+  "info": {
+    "name": "Spotter Fuel Route Optimizer",
+    "description": "Assessment demonstration for the required US route and fuel-stop API. Import, set baseUrl to http://127.0.0.1:8000, then run both requests in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Dallas to Atlanta - route and cost-aware refuelling",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"destination\": \"Atlanta, GA\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/routes/optimize/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Returns a driving route with GeoJSON geometry', function () {",
+              "  pm.expect(data.route.distance_miles).to.be.above(0);",
+              "  pm.expect(data.route.geometry.type).to.eql('LineString');",
+              "  pm.expect(data.route.geometry.coordinates.length).to.be.above(1);",
+              "});",
+              "pm.test('Uses the assessment vehicle assumptions', function () {",
+              "  pm.expect(data.vehicle.max_range_miles).to.eql(500);",
+              "  pm.expect(data.vehicle.mpg).to.eql(10);",
+              "  pm.expect(data.vehicle.tank_capacity_gallons).to.eql(50);",
+              "});",
+              "pm.test('Returns a fuel plan and cost estimates', function () {",
+              "  pm.expect(data.optimization.stops).to.be.an('array');",
+              "  pm.expect(data.optimization.total_estimated_purchase_cost).to.be.a('number');",
+              "  pm.expect(data.optimization.estimated_total_trip_fuel_cost).to.be.a('number');",
+              "});",
+              "pm.test('Every planned leg respects the 500-mile range', function () {",
+              "  data.optimization.stops.forEach(function (stop) {",
+              "    pm.expect(stop.next_leg_miles).to.be.at.most(500.01);",
+              "    pm.expect(stop.gallons_to_purchase).to.be.at.most(50.001);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dallas to New York - multiple refuelling stops",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"destination\": \"New York, NY\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/routes/optimize/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Long route returns multiple fuel stops', function () {",
+              "  pm.expect(data.route.distance_miles).to.be.above(500);",
+              "  pm.expect(data.optimization.stops.length).to.be.at.least(2);",
+              "});",
+              "pm.test('Every refuelling leg is feasible', function () {",
+              "  data.optimization.stops.forEach(function (stop) {",
+              "    pm.expect(stop.next_leg_miles).to.be.at.most(500.01);",
+              "    pm.expect(stop.gallons_to_purchase).to.be.at.most(50.001);",
+              "  });",
+              "});",
+              "pm.test('Total trip fuel cost includes the starting tank estimate', function () {",
+              "  pm.expect(data.optimization.estimated_total_trip_fuel_cost).to.be.at.least(data.optimization.total_estimated_purchase_cost);",
+              "  pm.expect(data.optimization.starting_tank_gallons).to.eql(50);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
