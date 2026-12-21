@@ -42,6 +42,7 @@ The response contains:
 - `vehicle` assumptions and derived tank capacity
 - `optimization.stops`, purchase quantities and costs
 - `data_quality` labels for approximate coordinates and reference prices
+- `performance_ms` timings for geocoding, routing, station lookup, optimisation and total request processing
 - routing and map attribution
 
 ### Infeasible optimisation
