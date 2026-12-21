@@ -266,7 +266,7 @@ def optimize_fuel_stops(
 
     total_purchase_gallons = sum(item[1] for item in stops)
     total_purchase_cost = sum(
-        gallons * float(station["_price"]) for station, gallons, _ in stops
+        stop["estimated_purchase_cost"] for stop in output_stops
     )
     initial_gallons = initial_distance / mpg
     initial_cost = initial_gallons * initial_price
