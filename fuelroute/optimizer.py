@@ -149,7 +149,7 @@ def optimize_fuel_stops(
                 + first["_lateral"] + next_station["_lateral"]
             )
             if leg > max_range_miles:
-                break
+                continue
             # If the initial tank can reach the next station, the first stop is redundant.
             if leg <= remaining_initial_range:
                 continue
@@ -188,7 +188,7 @@ def optimize_fuel_stops(
                 + current["_lateral"] + next_station["_lateral"]
             )
             if leg > max_range_miles:
-                break
+                continue
             gallons = leg / mpg
             cost = best_cost[current_index] + gallons * current["_price"]
             if cost < best_cost[next_index]:
