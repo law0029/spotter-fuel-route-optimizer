@@ -1,0 +1,58 @@
+# API contract
+
+Base URL: `http://127.0.0.1:8000`
+
+## Health
+
+`GET /api/health/`
+
+Returns service status.
+
+## Station data coverage
+
+`GET /api/stations/stats/`
+
+Returns imported station count, geocoded count, coordinate precision counts, observation count and the source-price caveat.
+
+## Optimise a route
+
+`POST /api/routes/optimize/`
+
+Example request:
+
+```json
+{
+  "start": "Dallas, TX",
+  "destination": "Atlanta, GA",
+  "max_range_miles": 500,
+  "mpg": 10,
+  "initial_fuel_fraction": 1,
+  "max_detour_miles": 15
+}
+```
+
+Vehicle fields are optional and default to the assessment values.
+
+### Successful response
+
+The response contains:
+
+- `origin` and `destination` geocoding results
+- `route.distance_miles`, `route.duration_minutes` and GeoJSON `route.geometry`
+- `vehicle` assumptions and derived tank capacity
+- `optimization.stops`, purchase quantities and costs
+- `data_quality` labels for approximate coordinates and reference prices
+- `performance_ms` timings for geocoding, routing, station lookup, optimisation and total request processing
+- routing and map attribution
+
+### Infeasible optimisation
+
+If a route exists but no feasible fuel-stop sequence can be found, the API returns HTTP 422 with the route geometry and a reason. The interface still renders the route and displays the optimisation warning.
+
+### Validation
+
+- `start` and `destination` are required strings.
+- `max_range_miles`: 50–1,500.
+- `mpg`: 1–100.
+- `initial_fuel_fraction`: greater than 0 and at most 1.
+- `max_detour_miles`: 0–100.

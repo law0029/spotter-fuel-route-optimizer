@@ -59,7 +59,25 @@ Place the assessment CSV at `data/raw/fuel-prices-for-be-assessment.csv`, then r
 python manage.py import_fuel_prices data/raw/fuel-prices-for-be-assessment.csv
 ```
 
-Coordinate enrichment is a separate, explicit step. Do not run bulk geocoding against a public provider without respecting its policy and caching every result.
+Coordinate enrichment is a separate, explicit step. Supply a CSV with `OPIS Truckstop ID,Latitude,Longitude` and optionally `Coordinate Source,Coordinate Precision`, then run:
+
+```powershell
+python manage.py import_station_coordinates data/processed/station-coordinates.csv --default-precision exact --source "verified-geocoder"
+```
+
+Use `Coordinate Precision=approximate` for city-centroid matches. The API reports the precision of every recommended stop.
+
+For a zero-key city-level fallback, download the GeoNames US dump and import its populated-place coordinates:
+
+```powershell
+Invoke-WebRequest https://download.geonames.org/export/dump/US.zip -OutFile data/raw/US.zip
+Expand-Archive data/raw/US.zip -DestinationPath data/raw/geonames -Force
+python manage.py import_geonames_cities data/raw/geonames/US.txt
+```
+
+GeoNames matches are **city centroids**, not exact truck-stop locations. They are marked `approximate` in the API and UI. Exact station coordinates should replace them when available. GeoNames data is provided under CC BY 4.0; retain attribution and review its terms: https://www.geonames.org/export/.
+
+For user-entered origin/destination lookup, Nominatim is cached and throttled. Its public service is limited to at most one request per second and discourages bulk geocoding; see https://operations.osmfoundation.org/policies/nominatim/.
 
 ## API
 
@@ -78,6 +96,23 @@ Coordinate enrichment is a separate, explicit step. Do not run bulk geocoding ag
 
 Routes are supplied by OSRM and map tiles by OpenStreetMap contributors. Public demo services are best-effort and have usage restrictions; configure alternative providers through environment settings before production use.
 
-## Status
+## Verification
 
-Initial project scaffold. Features and tests will be marked complete only after they have been implemented and verified.
+The local Windows/Python 3.12 environment has passed:
+
+- `python manage.py check`
+- `python manage.py makemigrations --check --dry-run`
+- `python manage.py test` — 9 tests passed
+- Local HTTP smoke checks for the home page, CSS, JavaScript, health endpoint and station statistics
+
+The supplied CSV imported 6,738 stations and 8,023 distinct rack/price observations from 8,151 source rows. The importer identified 26 exact duplicate rows and retained their source counts.
+
+GeoNames city-centroid enrichment added approximate coordinates to 6,573 of the 6,626 US stations across 3,773 matched city/state pairs (about 99.2% US station coverage). 53 US stations did not match the city index. The other 112 of the 165 stations without coordinates are Canadian stations; the assessment route workflow is US-focused. All 6,573 enriched coordinates are explicitly labelled approximate.
+
+### Local route smoke test
+
+A live local API request for Dallas, TX → Atlanta, GA returned a 784.06-mile OSRM route and a feasible one-stop plan at MR FUEL #1203 in Meridian, Mississippi. The optimiser estimated 28.615 gallons to purchase at a $2.8123/gallon reference price, for an $80.48 purchase estimate.
+
+This is a verification example, not a promise of current pump pricing. The source file has no price timestamps and the station position used in this run was a city-centroid approximation.
+
+A second local smoke test for Dallas, TX → New York, NY returned a 1,550.82-mile route and six feasible stops. The response exposed stage timings for geocoding, routing, station lookup and optimisation; the optimiser stage was about 3.84 seconds in that run. Fuel-purchase estimate: $305.44. Small top-ups are possible because the objective is fuel cost only and does not assign an invented cost to driver stops.
