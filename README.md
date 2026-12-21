@@ -17,7 +17,7 @@ A Django REST API and web interface for planning long-distance US driving routes
 - **OSRM** for driving-route geometry and distance.
 - **OpenStreetMap/Nominatim** behind a replaceable geocoding adapter, with request throttling and persistent caching.
 - **Leaflet** for the map.
-- A route-aware shortest-path optimisation over feasible refuelling stops, not a nearest-cheapest-station greedy rule.
+- A route-aware, cheaper-station look-ahead refuelling strategy that carries remaining fuel between stops.
 - CSV ingestion preserves source observations and records data-quality metrics.
 
 ## Important dataset limitations
