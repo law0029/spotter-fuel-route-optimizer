@@ -16,37 +16,6 @@ def haversine_miles(lat1, lon1, lat2, lon2):
     return 2 * EARTH_RADIUS_MILES * asin(sqrt(min(1.0, a)))
 
 
-def _project_point_to_segment(lon, lat, a, b):
-    """Return (fraction, cross_track_miles) using a local equirectangular projection."""
-    mean_lat = radians((lat + a[1] + b[1]) / 3)
-    scale_x = cos(mean_lat)
-    ax, ay = a[0] * scale_x, a[1]
-    bx, by = b[0] * scale_x, b[1]
-    px, py = lon * scale_x, lat
-    dx, dy = bx - ax, by - ay
-    denom = dx * dx + dy * dy
-    fraction = 0.0 if denom == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / denom))
-    projected_lon = a[0] + fraction * (b[0] - a[0])
-    projected_lat = a[1] + fraction * (b[1] - a[1])
-    return fraction, haversine_miles(lat, lon, projected_lat, projected_lon)
-
-
-def project_station(route_coordinates, cumulative_miles, route_scale, station):
-    lon = float(station["longitude"])
-    lat = float(station["latitude"])
-    best_cross_track = inf
-    best_offset = None
-    for index in range(len(route_coordinates) - 1):
-        fraction, cross_track = _project_point_to_segment(
-            lon, lat, route_coordinates[index], route_coordinates[index + 1]
-        )
-        if cross_track < best_cross_track:
-            segment_length = cumulative_miles[index + 1] - cumulative_miles[index]
-            best_cross_track = cross_track
-            best_offset = (cumulative_miles[index] + fraction * segment_length) * route_scale
-    return best_offset, best_cross_track
-
-
 def _route_measurements(route_coordinates, route_distance_miles):
     if len(route_coordinates) < 2:
         raise ValueError("Route geometry must contain at least two coordinates.")
@@ -59,13 +28,56 @@ def _route_measurements(route_coordinates, route_distance_miles):
         if sampled[-1] != route_coordinates[-1]:
             sampled.append(route_coordinates[-1])
         route_coordinates = sampled
+
     cumulative = [0.0]
+    segments = []
     for a, b in zip(route_coordinates, route_coordinates[1:]):
-        cumulative.append(cumulative[-1] + haversine_miles(a[1], a[0], b[1], b[0]))
+        segment_length = haversine_miles(a[1], a[0], b[1], b[0])
+        scale_x = cos(radians((a[1] + b[1]) / 2))
+        ax, ay = a[0] * scale_x, a[1]
+        dx, dy = (b[0] - a[0]) * scale_x, b[1] - a[1]
+        denominator = dx * dx + dy * dy
+        segments.append((
+            ax, ay, dx, dy, denominator, scale_x,
+            cumulative[-1], segment_length,
+        ))
+        cumulative.append(cumulative[-1] + segment_length)
+
     if cumulative[-1] <= 0:
         raise ValueError("Route geometry has zero length.")
-    return route_coordinates, cumulative, route_distance_miles / cumulative[-1]
+    return segments, route_distance_miles / cumulative[-1]
 
+
+def project_station(route_segments, route_scale, station):
+    """Project a station onto precomputed route segments using local planar math."""
+    lon = float(station["longitude"])
+    lat = float(station["latitude"])
+    best_distance_squared = inf
+    best_offset = None
+
+    for ax, ay, dx, dy, denominator, scale_x, segment_start, segment_length in route_segments:
+        px, py = lon * scale_x, lat
+        if denominator == 0:
+            fraction = 0.0
+        else:
+            fraction = max(
+                0.0,
+                min(1.0, ((px - ax) * dx + (py - ay) * dy) / denominator),
+            )
+        projected_x = ax + fraction * dx
+        projected_y = ay + fraction * dy
+        delta_x_miles = (px - projected_x) * 69.172
+        delta_y_miles = (py - projected_y) * 69.0
+        distance_squared = (
+            delta_x_miles * delta_x_miles + delta_y_miles * delta_y_miles
+        )
+        if distance_squared < best_distance_squared:
+            best_distance_squared = distance_squared
+            best_offset = (
+                segment_start + fraction * segment_length
+            ) * route_scale
+
+    return best_offset, sqrt(best_distance_squared)
 
 def optimize_fuel_stops(
     route_coordinates,
@@ -89,7 +101,7 @@ def optimize_fuel_stops(
     if max_detour_miles < 0:
         raise ValueError("max_detour_miles cannot be negative.")
 
-    route_coordinates, cumulative, route_scale = _route_measurements(
+    route_segments, route_scale = _route_measurements(
         route_coordinates, route_distance_miles
     )
     initial_range = max_range_miles * initial_fuel_fraction
@@ -111,7 +123,7 @@ def optimize_fuel_stops(
             continue
         if station.get("reference_price") is None:
             continue
-        offset, lateral = project_station(route_coordinates, cumulative, route_scale, station)
+        offset, lateral = project_station(route_segments, route_scale, station)
         if offset is None or lateral > max_detour_miles:
             continue
         candidate = dict(station)
