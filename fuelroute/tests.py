@@ -76,6 +76,8 @@ class FuelImportTests(TestCase):
         self.assertEqual(fuel_station.observation_count, 2)
         self.assertEqual(float(fuel_station.reference_price), 3.25)
         self.assertEqual(FuelPriceObservation.objects.count(), 2)
+        repeated = FuelPriceObservation.objects.get(retail_price="3.000000")
+        self.assertEqual(repeated.source_row_count, 2)
 
 
 class HealthApiTests(TestCase):
