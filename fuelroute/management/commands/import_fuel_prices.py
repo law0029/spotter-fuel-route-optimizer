@@ -50,12 +50,12 @@ class Command(BaseCommand):
                     signature = tuple((row.get(column) or "").strip() for column in COLUMN_MAP)
                     if signature in exact_rows:
                         duplicate_rows += 1
-                        continue
-                    exact_rows.add(signature)
+                    else:
+                        exact_rows.add(signature)
 
                     try:
                         opis_id = str(int(row["OPIS Truckstop ID"]))
-                        price = Decimal(row["Retail Price"]).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+                        price = Decimal(row["Retail Price"]).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
                     except (ValueError, InvalidOperation, TypeError) as exc:
                         raise CommandError(f"Invalid station ID or retail price at CSV row {row_number}.") from exc
                     if price <= 0:
@@ -97,7 +97,7 @@ class Command(BaseCommand):
 
             prices = [price for (_, price) in distinct_prices]
             reference = Decimal(str(median([float(price) for price in prices]))).quantize(
-                Decimal("0.0001"), rounding=ROUND_HALF_UP
+                Decimal("0.000001"), rounding=ROUND_HALF_UP
             )
             station = existing.get(opis_id) or FuelStation(opis_id=opis_id)
             station.name = name
@@ -142,7 +142,7 @@ class Command(BaseCommand):
         FuelPriceObservation.objects.bulk_create(observation_objects, batch_size=1000)
         self.stdout.write(self.style.SUCCESS(
             f"Imported {len(station_ids):,} stations and {len(observation_objects):,} distinct price observations "
-            f"from {source_rows:,} rows. Skipped {duplicate_rows:,} exact duplicate rows."
+            f"from {source_rows:,} rows. Identified {duplicate_rows:,} exact duplicate source rows."
         ))
         self.stdout.write(
             "Reference price = median of distinct rack/price observations; source timestamps were not provided."
