@@ -71,9 +71,12 @@ function renderResult(data) {
   addMarker(data.origin.latitude, data.origin.longitude, "Origin", "#6fb7ff");
   addMarker(data.destination.latitude, data.destination.longitude, "Destination", "#58bd8d");
   data.optimization.stops.forEach((stop, index) => {
-    addMarker(stop.latitude, stop.longitude,
-      (index + 1) + ". " + stop.name + "<br>" + stop.city + ", " + stop.state + "<br>" + money(stop.reference_price_per_gallon) + "/gal",
-      "#f2c879");
+    const popup = document.createElement("div");
+    popup.textContent = (index + 1) + ". " + stop.name + " — " + stop.city + ", " + stop.state
+      + " — " + money(stop.reference_price_per_gallon) + "/gal";
+    markerLayer.addLayer(L.circleMarker([stop.latitude, stop.longitude], {
+      radius: 8, color: "#f2c879", weight: 2, fillColor: "#f2c879", fillOpacity: .95
+    }).bindPopup(popup));
   });
   map.fitBounds(routeLayer.getBounds(), { padding: [28, 28] });
   document.getElementById("metric-distance").textContent = data.route.distance_miles.toLocaleString("en-US") + " mi";
