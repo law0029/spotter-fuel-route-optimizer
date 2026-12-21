@@ -47,6 +47,21 @@ class FuelOptimizerTests(TestCase):
         self.assertGreaterEqual(len(result["stops"]), 2)
         self.assertTrue(all(stop["gallons_to_purchase"] <= 50 for stop in result["stops"]))
 
+    def test_detour_distance_does_not_hide_a_later_feasible_station(self):
+        long_route = [[0.0, 0.0], [17.36, 0.0]]
+        result = optimize_fuel_stops(
+            long_route, 1200,
+            [
+                station(1, 2.9, 3.00),
+                station(2, 8.7, 3.10),
+                station(3, 15.8, 2.80, latitude=0.217),
+                station(4, 15.82, 2.90),
+            ],
+            max_range_miles=500, mpg=10, max_detour_miles=20,
+        )
+        self.assertGreaterEqual(len(result["stops"]), 3)
+        self.assertEqual(result["stops"][-1]["opis_id"], "4")
+
     def test_rejects_route_without_geocoded_stations(self):
         with self.assertRaises(NoFeasibleRoute):
             optimize_fuel_stops(self.route, 900, [], max_range_miles=500, mpg=10)
