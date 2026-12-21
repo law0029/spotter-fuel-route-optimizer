@@ -64,8 +64,11 @@ def geocode_address(query):
     if not results:
         raise ExternalServiceError(f"Could not locate '{query}'. Include city and state.")
 
-    result = results[0]
-    latitude, longitude = float(result["lat"]), float(result["lon"])
+    try:
+        result = results[0]
+        latitude, longitude = float(result["lat"]), float(result["lon"])
+    except (KeyError, TypeError, ValueError, IndexError) as exc:
+        raise ExternalServiceError("Geocoding service returned an invalid location.") from exc
     GeocodeCache.objects.update_or_create(
         normalized_query=normalized,
         defaults={
@@ -113,11 +116,16 @@ def get_driving_route(origin, destination):
     if payload.get("code") != "Ok" or not routes:
         raise ExternalServiceError("No driving route was found for those locations.")
 
-    route = routes[0]
-    result = {
-        "distance_miles": route["distance"] / 1609.344,
-        "duration_minutes": route["duration"] / 60,
-        "geometry": route["geometry"],
-    }
+    try:
+        route = routes[0]
+        result = {
+            "distance_miles": route["distance"] / 1609.344,
+            "duration_minutes": route["duration"] / 60,
+            "geometry": route["geometry"],
+        }
+        if len(result["geometry"].get("coordinates", [])) < 2:
+            raise ValueError("Route geometry is incomplete.")
+    except (KeyError, TypeError, ValueError, IndexError) as exc:
+        raise ExternalServiceError("Routing service returned an invalid route.") from exc
     cache.set(cache_key, result, timeout=60 * 60 * 6)
     return result
