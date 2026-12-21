@@ -28,17 +28,14 @@ This estimates leaving the route to reach A and rejoining it before travelling t
 
 ## Feasible refuelling sequence
 
-The optimiser builds a forward graph:
+The planner carries the remaining fuel range between every stop. At each station it evaluates all later stations reachable within a full tank:
 
-- The start can reach a station only if the initial fuel range covers the approach.
-- A station can reach a later station or the destination only if the leg fits within a full tank's range.
-- The first refuelling purchase subtracts the remaining initial fuel range.
-- Subsequent stops purchase enough fuel for the next selected leg.
-- Fuel already in the initial tank is treated as sunk cost and is excluded from the estimated purchase cost.
+- If a cheaper station is reachable, it purchases only enough fuel to reach the cheapest reachable option.
+- If no cheaper station is reachable, it fills the tank and proceeds to the furthest reachable station.
+- If the destination is reachable on the current fuel, it purchases only what is needed to finish.
+- The starting vehicle is assumed to have a full 50-gallon tank; no purchase is made at the origin.
 
-The planner uses a cheaper-station look-ahead strategy. At each selected station it checks all later stations reachable within a full tank. If a cheaper station is reachable, it buys only enough fuel to reach the cheapest such station. If no cheaper station is reachable, it fills the tank and proceeds to the furthest reachable station (or directly to the destination when possible). The starting tank is treated as already full.
-
-This avoids a common weakness in a station-to-station shortest path that buys exactly enough for every next leg: that simpler model can leave cheap fuel unused and force larger purchases at a more expensive stop. The look-ahead planner carries remaining fuel forward between stops. Its cost objective assumes no monetary penalty for making a stop; therefore small top-ups can still be rational when a cheaper station is close. Station access distances remain geometric estimates, not turn-by-turn detours.
+This look-ahead strategy can buy extra at a cheaper station to reduce a later purchase at a more expensive station. It avoids treating every stop as if the tank were empty on arrival. Its cost objective assumes no monetary penalty for making a stop; therefore small top-ups can still be rational when a cheaper station is close. Station access distances remain geometric estimates, not turn-by-turn detours.
 
 ## Cost interpretation
 
