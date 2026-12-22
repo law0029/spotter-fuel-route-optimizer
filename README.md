@@ -73,15 +73,17 @@ Import `postman/spotter-fuel-route-optimizer.postman_collection.json` into Postm
 
 ## Verification
 
-Latest local verification during development:
+Latest local verification (22 December 2026):
 
-- `python manage.py check`: passed.
+- `python manage.py check`: passed with no issues.
 - `node --check static/js/app.js`: passed.
-- `python manage.py test`: 17 tests passed.
-- Dallas, TX to Atlanta, GA: 784.06 miles, 1 stop, estimated en-route purchases $80.71.
-- Dallas, TX to New York, NY: 1,550.82 miles, 3 stops, estimated en-route purchases $307.35.
+- `python manage.py test --verbosity 2`: 18 tests passed.
+- End-to-end API checks against OSRM succeeded for seven routes across different US regions.
+- Dallas, TX to Atlanta, GA: 785.49 miles, 1 recommended stop, $81.00 estimated en-route purchases.
+- Dallas, TX to New York, NY: 1,554.09 miles, 3 recommended stops, $308.53 estimated en-route purchases.
+- Short-route checks (Los Angeles–Las Vegas, Chicago–Detroit, New York–Boston, Miami–Orlando, and Seattle–Portland) correctly returned no refuelling stops when the initial full tank covered the trip.
 
-These figures are local test results, not live-price guarantees. OSRM route geometry, station-centroid approximations, and the supplied reference prices all affect the estimates.
+These figures are local verification results, not live-price guarantees. OSRM route geometry, station-centroid approximations, and the supplied reference prices all affect the estimates; the source fuel prices are not live pump quotes.
 
 ## External services and attribution
 
